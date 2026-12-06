@@ -23,16 +23,16 @@ your thrall's damage, accuracy and speed are unchanged.
 
 **Walking.** The gear moves with the thrall, and weapons stay steady instead of flailing with its arms.
 
-![The three dressed thralls walking](docs/walk.gif)
+![The three dressed thralls walking](docs/walk.webp)
 
 **Attacking.** Each thrall swings, shoots or casts with its new weapon.
 
-![The three dressed thralls attacking](docs/attack.gif)
+![The three dressed thralls attacking](docs/attack.webp)
 
 **Spellbook Swap.** After an attack lands, the thrall can cast Spellbook Swap before its next attack. It happens
 after every attack here, but by default only on 10% of attacks.
 
-![The three dressed thralls casting Spellbook Swap between attacks](docs/swap.gif)
+![The three dressed thralls casting Spellbook Swap between attacks](docs/swap.webp)
 
 These pictures are rendered from the game's own models.
 
