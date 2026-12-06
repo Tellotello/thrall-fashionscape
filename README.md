@@ -1,7 +1,9 @@
 # Thrall Fashionscape
 
-**Cosmetic only.** Dress your own Arceuus thrall in any gear. Only you see it, and your thrall's damage, accuracy
-and speed are unchanged.
+Get some drip for your thrall! **Cosmetic only.** Dress your own Arceuus thrall in any gear. Only you see it, and
+your thrall's damage, accuracy and speed are unchanged.
+
+![The zombified, skeletal and ghostly thralls in their Max outfits](docs/thralls.png)
 
 - Your zombified, skeletal and ghostly thralls each get their own outfit: head, cape, neck, weapon and shield.
 - The thrall keeps its own body. The gear is fitted onto it and moves with it as it walks and attacks.
@@ -16,6 +18,23 @@ and speed are unchanged.
   attack lands. It fits between two attacks, so it never takes an attack's place.
 - Effects only appear on your thrall, never on what it attacks. Hitsplats, the special attack bar and sounds are
   never touched.
+
+## In action
+
+**Walking.** The gear moves with the thrall, and weapons stay steady instead of flailing with its arms.
+
+![The three dressed thralls walking](docs/walk.gif)
+
+**Attacking.** Each thrall swings, shoots or casts with its new weapon.
+
+![The three dressed thralls attacking](docs/attack.gif)
+
+**Spellbook Swap.** After an attack lands, the thrall can cast Spellbook Swap before its next attack. It happens
+after every attack here, but by default only on 10% of attacks.
+
+![The three dressed thralls casting Spellbook Swap between attacks](docs/swap.gif)
+
+These pictures are rendered from the game's own models.
 
 ## How to use
 
