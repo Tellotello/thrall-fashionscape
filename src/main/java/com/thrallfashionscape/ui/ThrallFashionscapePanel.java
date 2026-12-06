@@ -165,7 +165,7 @@ public class ThrallFashionscapePanel extends PluginPanel
 				actions.setDressed(type, dressed.isSelected());
 			}
 		});
-		add(left(dressed));
+		add(fitted(dressed));
 		add(Box.createVerticalStrut(6));
 
 		JPanel presets = new JPanel(new GridLayout(1, 3, 4, 0));
@@ -179,7 +179,7 @@ public class ThrallFashionscapePanel extends PluginPanel
 		}
 		presetLabel.setFont(FontManager.getRunescapeSmallFont());
 		presetLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-		add(left(presetLabel));
+		add(fitted(presetLabel));
 		add(left(presets));
 		add(Box.createVerticalStrut(8));
 
@@ -212,7 +212,7 @@ public class ThrallFashionscapePanel extends PluginPanel
 
 		searchLabel.setFont(FontManager.getRunescapeSmallFont());
 		searchLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-		add(left(searchLabel));
+		add(fitted(searchLabel));
 		search.setIcon(IconTextField.Icon.SEARCH);
 		search.setPreferredSize(new Dimension(PANEL_WIDTH - 20, 30));
 		search.setBackground(ColorScheme.DARKER_GRAY_COLOR);
@@ -240,7 +240,7 @@ public class ThrallFashionscapePanel extends PluginPanel
 		add(left(search));
 		add(Box.createVerticalStrut(4));
 		results.setLayout(new BoxLayout(results, BoxLayout.Y_AXIS));
-		add(left(results));
+		add(fitted(results));
 
 		typeButtons.get(type).setSelected(true);
 		refresh();
@@ -378,6 +378,28 @@ public class ThrallFashionscapePanel extends PluginPanel
 		return left(label);
 	}
 
+	/**
+	 * Holds a component whose height changes after it is added (text set later, search results), at full width
+	 * and always at its current height. {@link #left} fixes the height when called, which would keep such a
+	 * component squeezed to its empty height.
+	 */
+	private static JComponent fitted(JComponent component)
+	{
+		JPanel holder = new JPanel(new BorderLayout())
+		{
+			@Override
+			public Dimension getMaximumSize()
+			{
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
+		holder.setOpaque(false);
+		holder.setAlignmentX(LEFT_ALIGNMENT);
+		holder.add(component, BorderLayout.CENTER);
+		return holder;
+	}
+
+	/** Lines a component up on the left at full width and its current height, for components that don't change. */
 	private static <T extends JComponent> T left(T component)
 	{
 		component.setAlignmentX(LEFT_ALIGNMENT);

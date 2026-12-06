@@ -109,19 +109,26 @@ public final class ItemIndex
 					return false;
 				}
 
-				found.sort(Comparator.comparing(e -> e.name.toLowerCase(Locale.ROOT)));
-				Map<Integer, Entry> ids = new HashMap<>();
-				for (Entry e : found)
-				{
-					ids.put(e.id, e);
-				}
-				byId = ids;
-				entries = Collections.unmodifiableList(found);
+				use(found);
 				log.debug("Indexed {} wearable items in {} ms", found.size(), (System.nanoTime() - started) / 1_000_000);
 				onReady.run();
 				return true;
 			}
 		});
+	}
+
+	/** Makes these items the index, sorted by name. */
+	void use(List<Entry> found)
+	{
+		List<Entry> sorted = new ArrayList<>(found);
+		sorted.sort(Comparator.comparing(e -> e.name.toLowerCase(Locale.ROOT)));
+		Map<Integer, Entry> ids = new HashMap<>();
+		for (Entry e : sorted)
+		{
+			ids.put(e.id, e);
+		}
+		byId = ids;
+		entries = Collections.unmodifiableList(sorted);
 	}
 
 	private static Entry entry(Client client, ItemManager itemManager, int id)
