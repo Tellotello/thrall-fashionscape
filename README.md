@@ -12,6 +12,8 @@ and speed are unchanged.
   normal hit. Set the chance to 0 to turn it off.
 - **Signature spells:** now and then your thrall shows a spell's casting look, such as Vengeance or Death Charge.
   No spell is cast.
+- **Spellbook Swap:** now and then (10% of attacks by default) your thrall casts Spellbook Swap right after an
+  attack lands. It fits between two attacks, so it never takes an attack's place.
 - Effects only appear on your thrall, never on what it attacks. Hitsplats, the special attack bar and sounds are
   never touched.
 
