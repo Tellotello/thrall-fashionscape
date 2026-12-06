@@ -118,6 +118,21 @@ public interface ThrallFashionscapeConfig extends Config
 		return 10;
 	}
 
+	@Range(max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "swapChance",
+		name = "Spellbook Swap chance",
+		description = "How often your thrall casts Spellbook Swap right after an attack. It fits between two attacks,"
+			+ " so it never takes an attack's place. Cosmetic only. 0 turns it off.",
+		section = EFFECTS_SECTION,
+		position = 2
+	)
+	default int swapChance()
+	{
+		return 10;
+	}
+
 	@ConfigItem(
 		keyName = OUTFITS_KEY,
 		name = "",

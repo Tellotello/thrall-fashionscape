@@ -38,12 +38,15 @@ import net.runelite.api.gameval.NpcID;
 @Getter
 public enum ThrallType
 {
-	ZOMBIFIED("Zombified", "Melee", "zombified", Rigs.ZOMBIE, AnimationID.ZOMBIE_UPDATE_ATTACK_NORMAL_THRALL,
+	// Its scythe-like swing lands by frame 12 of 20
+	ZOMBIFIED("Zombified", "Melee", "zombified", Rigs.ZOMBIE, AnimationID.ZOMBIE_UPDATE_ATTACK_NORMAL_THRALL, 60, 15,
 		NpcID.ARCEUUS_THRALL_ZOMBIE_LESSER, NpcID.ARCEUUS_THRALL_ZOMBIE_SUPERIOR, NpcID.ARCEUUS_THRALL_ZOMBIE_GREATER),
+	// It lets the arrow go by frame 13 of 20
 	SKELETAL("Skeletal", "Ranged", "skeletal", Rigs.SKELETON, AnimationID.SKELETON_UPDATE_CHAMPION_ATTACK_THRALL,
-		NpcID.ARCEUUS_THRALL_SKELETON_LESSER, NpcID.ARCEUUS_THRALL_SKELETON_SUPERIOR,
+		65, 22, NpcID.ARCEUUS_THRALL_SKELETON_LESSER, NpcID.ARCEUUS_THRALL_SKELETON_SUPERIOR,
 		NpcID.ARCEUUS_THRALL_SKELETON_GREATER),
-	GHOSTLY("Ghostly", "Magic", "ghostly", Rigs.GHOST, AnimationID.GHOST_UPDATE_TENDRILL_ATTACK_THRALL,
+	// Its whole cast is short
+	GHOSTLY("Ghostly", "Magic", "ghostly", Rigs.GHOST, AnimationID.GHOST_UPDATE_TENDRILL_ATTACK_THRALL, 39, 2,
 		NpcID.ARCEUUS_THRALL_GHOST_LESSER, NpcID.ARCEUUS_THRALL_GHOST_SUPERIOR, NpcID.ARCEUUS_THRALL_GHOST_GREATER);
 
 	private final String displayName;
@@ -52,15 +55,22 @@ public enum ThrallType
 	private final String messageWord;
 	private final Rig rig;
 	private final int attackAnimation;
+	/** Client cycles into its attack animation by which the attack has landed and it is only recovering. */
+	private final int strikeCycles;
+	/** How much higher than on a player a graphic held at chest height goes, as its torso is higher. */
+	private final int chestLift;
 	private final int[] npcIds;
 
-	ThrallType(String displayName, String style, String messageWord, Rig rig, int attackAnimation, int... npcIds)
+	ThrallType(String displayName, String style, String messageWord, Rig rig, int attackAnimation, int strikeCycles,
+		int chestLift, int... npcIds)
 	{
 		this.displayName = displayName;
 		this.style = style;
 		this.messageWord = messageWord;
 		this.rig = rig;
 		this.attackAnimation = attackAnimation;
+		this.strikeCycles = strikeCycles;
+		this.chestLift = chestLift;
 		this.npcIds = npcIds;
 	}
 

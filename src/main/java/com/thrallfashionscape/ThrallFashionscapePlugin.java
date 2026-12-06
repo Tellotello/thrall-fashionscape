@@ -28,11 +28,13 @@ package com.thrallfashionscape;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import com.thrallfashionscape.cache.GameCache;
+import com.thrallfashionscape.fit.Hold;
 import com.thrallfashionscape.fit.Rig;
 import com.thrallfashionscape.fit.Slot;
 import com.thrallfashionscape.fit.SlotFit;
 import com.thrallfashionscape.render.DressedModel;
 import com.thrallfashionscape.render.EffectPlayer;
+import com.thrallfashionscape.render.Excerpt;
 import com.thrallfashionscape.render.OutfitModelBuilder;
 import com.thrallfashionscape.render.ThrallDrawer;
 import com.thrallfashionscape.ui.ItemIndex;
@@ -69,6 +71,7 @@ import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.AnimationID;
+import net.runelite.api.gameval.SpotanimID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.callback.RenderCallback;
@@ -97,6 +100,17 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 	private static final String COMMAND = "tf";
 	/** How recently, in client cycles, a game graphic on the thrall must have started to be replayed. */
 	private static final int RECENT_GRAPHIC_CYCLES = 50;
+	/** A thrall attacks every 4 game ticks, 30 client cycles each. */
+	private static final int ATTACK_CYCLES = 4 * 30;
+	/** A Spellbook Swap ends this many cycles before the next attack starts. */
+	private static final int SWAP_MARGIN_CYCLES = 6;
+	/** The shortest a Spellbook Swap plays, so it still reads if the attack before it ran late. */
+	private static final int SWAP_MIN_CYCLES = 40;
+	/**
+	 * Spellbook Swap's book: it appears and opens (cycles 0-50), stays open (skipped), then turns red and closes
+	 * (175-300). The whole graphic is 6 seconds, too long for the gap between two attacks.
+	 */
+	private static final Excerpt SWAP_BOOK = new Excerpt(0, 50, 175, 300);
 
 	@Inject
 	private Client client;
@@ -150,6 +164,10 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 	private NPC replayedFor;
 	private boolean forceSpec;
 	private boolean forceSpell;
+	private boolean forceSwap;
+	// A Spellbook Swap waiting for the attack before it to land: the client cycle to start at, or -1, and to end by
+	private int swapAt = -1;
+	private int swapEnd;
 
 	/** One thrall type's models: dressed, dressed with the spec weapon, and plain (for measuring). */
 	private static final class Built
@@ -323,9 +341,21 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		onThrallAttack(npc, type);
 	}
 
-	/** Dresses up one of the thrall's real attacks: sometimes a cosmetic spec, sometimes its signature spell. */
+	/**
+	 * Dresses up one of the thrall's real attacks: sometimes a cosmetic spec, sometimes its signature spell. Either
+	 * way it may cast Spellbook Swap once the attack has landed, in time for the next attack.
+	 */
 	private void onThrallAttack(NPC npc, ThrallType type)
 	{
+		int now = client.getGameCycle();
+		swapAt = -1;
+		if (forceSwap || roll(config.swapChance()))
+		{
+			swapAt = now + type.getStrikeCycles();
+			swapEnd = now + ATTACK_CYCLES - SWAP_MARGIN_CYCLES;
+		}
+		forceSwap = false;
+
 		Outfit outfit = outfits.getOutfit(type);
 		boolean spec = forceSpec || roll(config.specChance());
 		forceSpec = false;
@@ -335,7 +365,7 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 			SpecEffect effect = SpecEffect.forWeapon(outfit.getSpecWeapon());
 			if (effect != null)
 			{
-				effects.play(effect.getSpotAnimId(), effect.getHeight(), npc);
+				effects.play(effect.getSpotAnimId(), effect.getHeight(), npc, true);
 			}
 			return;
 		}
@@ -345,7 +375,7 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		forceSpell = false;
 		if (cast && spell != SignatureSpell.NONE)
 		{
-			effects.play(spell.getSpotAnimId(), 0, npc);
+			effects.play(spell.getSpotAnimId(), 0, npc, false);
 		}
 	}
 
@@ -372,7 +402,30 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		{
 			drawer.hide();
 		}
+		startSwap(type);
 		effects.beforeRender(drawer.isShowing() ? npc : null);
+	}
+
+	/** Starts a Spellbook Swap that is waiting, once its attack has landed. */
+	private void startSwap(ThrallType type)
+	{
+		if (swapAt < 0)
+		{
+			return;
+		}
+		if (!drawer.isShowing() || type == null)
+		{
+			swapAt = -1;
+			return;
+		}
+		int now = client.getGameCycle();
+		if (now < swapAt)
+		{
+			return;
+		}
+		swapAt = -1;
+		effects.play(SpotanimID.DREAM_SPELLBOOK_SPOTANIM, type.getChestLift(), drawer.getNpc(), SWAP_BOOK,
+			Math.max(SWAP_MIN_CYCLES, swapEnd - now));
 	}
 
 	/**
@@ -397,7 +450,7 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 			// Only ones that just started (or are about to): an old one may be long over
 			if (graphic.getStartCycle() >= now - RECENT_GRAPHIC_CYCLES && replayedGraphics.add(key))
 			{
-				effects.play(graphic.getId(), graphic.getHeight(), npc);
+				effects.play(graphic.getId(), graphic.getHeight(), npc, false);
 			}
 		}
 	}
@@ -497,6 +550,10 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 				forceSpell = true;
 				chat("Next attack shows the signature spell.");
 				return;
+			case "swap":
+				forceSwap = true;
+				chat("Next attack is followed by a Spellbook Swap.");
+				return;
 			case "fits":
 				for (ThrallType t : type == null ? ThrallType.values() : new ThrallType[]{type})
 				{
@@ -508,6 +565,29 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 					}
 				}
 				return;
+			case "hold":
+				if (type != null && args.length == 5)
+				{
+					try
+					{
+						Hold hold = new Hold(Float.parseFloat(args[1]), Float.parseFloat(args[2]),
+							Float.parseFloat(args[3]), Float.parseFloat(args[4]));
+						type.getRig().setHold(hold);
+						built.remove(type);
+						chat(type.getDisplayName() + " hold: " + hold.describe());
+						return;
+					}
+					catch (NumberFormatException e)
+					{
+						// Falls through to the help text
+					}
+				}
+				else if (type != null && args.length == 1)
+				{
+					chat(type.getDisplayName() + " hold: " + type.getRig().getHold().describe());
+					return;
+				}
+				break;
 			default:
 				break;
 		}
@@ -533,8 +613,8 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 				// Falls through to the help text
 			}
 		}
-		chat("::tf cost | spec | spell | fits | <head|cape|neck|weapon|shield> <x|y|z|yaw|pitch|roll|scale> <amount>"
-			+ " (needs your thrall out)");
+		chat("::tf cost | spec | spell | swap | fits | hold [walkTurn walkMove attackTurn attackMove]"
+			+ " | <head|cape|neck|weapon|shield> <x|y|z|yaw|pitch|roll|scale> <amount> (needs your thrall out)");
 	}
 
 	private static Slot slotNamed(String name)

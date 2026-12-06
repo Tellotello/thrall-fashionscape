@@ -52,9 +52,13 @@ import net.runelite.api.coords.LocalPoint;
 public final class EffectPlayer
 {
 	private static final int MAX_EFFECTS = 4;
+	// Spec graphics are made for a player; on a thrall they are drawn a little larger and brighter so they read
+	private static final int SPEC_SIZE_PERCENT = 120;
+	private static final int SPEC_EXTRA_AMBIENT = 40;
 
 	private final Client client;
 	private final GameCache cache;
+	// By graphic id, times two, plus one for the spec look
 	private final Map<Integer, Model> models = new HashMap<>();
 	private final List<Effect> active = new ArrayList<>();
 
@@ -68,8 +72,26 @@ public final class EffectPlayer
 	 * Starts a graphic on the thrall.
 	 *
 	 * @param height how high above the ground, as the game would pass for this graphic
+	 * @param spec   true for a spec graphic, drawn a little larger and brighter
 	 */
-	public void play(int spotAnimId, int height, NPC npc)
+	public void play(int spotAnimId, int height, NPC npc, boolean spec)
+	{
+		start(spotAnimId, height, npc, spec, null, 0);
+	}
+
+	/**
+	 * Starts part of a graphic on the thrall, squeezed or stretched to a set length.
+	 *
+	 * @param height  how high above the ground
+	 * @param excerpt the spans of the graphic's animation to play
+	 * @param length  how long the excerpt takes, in client cycles
+	 */
+	public void play(int spotAnimId, int height, NPC npc, Excerpt excerpt, int length)
+	{
+		start(spotAnimId, height, npc, false, excerpt, length);
+	}
+
+	private void start(int spotAnimId, int height, NPC npc, boolean spec, Excerpt excerpt, int length)
 	{
 		if (active.size() >= MAX_EFFECTS)
 		{
@@ -80,13 +102,13 @@ public final class EffectPlayer
 		{
 			return;
 		}
-		Model model = model(def);
+		Model model = model(def, spec);
 		Animation animation = client.loadAnimation(def.getAnimationId());
 		if (model == null || animation == null)
 		{
 			return;
 		}
-		Effect effect = new Effect(model, animation, height);
+		Effect effect = new Effect(model, animation, height, excerpt, length);
 		active.add(effect);
 		effect.follow(npc);
 		client.registerRuneLiteObject(effect);
@@ -126,18 +148,19 @@ public final class EffectPlayer
 		models.clear();
 	}
 
-	private Model model(SpotAnim def)
+	private Model model(SpotAnim def, boolean spec)
 	{
-		if (models.containsKey(def.getId()))
+		int key = def.getId() * 2 + (spec ? 1 : 0);
+		if (models.containsKey(key))
 		{
-			return models.get(def.getId());
+			return models.get(key);
 		}
-		Model model = build(def);
-		models.put(def.getId(), model);
+		Model model = build(def, spec);
+		models.put(key, model);
 		return model;
 	}
 
-	private Model build(SpotAnim def)
+	private Model build(SpotAnim def, boolean spec)
 	{
 		ModelData data = client.loadModelData(def.getModelId());
 		if (data == null)
@@ -161,9 +184,16 @@ public final class EffectPlayer
 				copy.retexture(def.getTextureFind()[i], def.getTextureReplace()[i]);
 			}
 		}
-		if (def.getResizeX() != 128 || def.getResizeY() != 128)
+		int sizeX = def.getResizeX();
+		int sizeY = def.getResizeY();
+		if (spec)
 		{
-			copy = copy.scale(def.getResizeX(), def.getResizeY(), def.getResizeX());
+			sizeX = sizeX * SPEC_SIZE_PERCENT / 100;
+			sizeY = sizeY * SPEC_SIZE_PERCENT / 100;
+		}
+		if (sizeX != 128 || sizeY != 128)
+		{
+			copy = copy.scale(sizeX, sizeY, sizeX);
 		}
 		switch (def.getRotation())
 		{
@@ -179,21 +209,31 @@ public final class EffectPlayer
 			default:
 				break;
 		}
-		return copy.light(64 + def.getAmbient(), 850 + def.getContrast(), -30, -50, -30);
+		int ambient = 64 + def.getAmbient() + (spec ? SPEC_EXTRA_AMBIENT : 0);
+		return copy.light(ambient, 850 + def.getContrast(), -30, -50, -30);
 	}
 
-	/** One graphic, played once. */
+	/** One graphic, played once: whole, or an excerpt of it. */
 	private final class Effect extends RuneLiteObjectController
 	{
 		private final Model model;
 		private final AnimationController animation;
 		private final int height;
+		private final Excerpt excerpt;
+		private final int length;
+		private final boolean maya;
+		private final int[] frameLengths;
+		private int elapsed;
 		private boolean done;
 
-		Effect(Model model, Animation animation, int height)
+		Effect(Model model, Animation animation, int height, Excerpt excerpt, int length)
 		{
 			this.model = model;
 			this.height = height;
+			this.excerpt = excerpt;
+			this.length = length;
+			this.maya = animation.isMayaAnim();
+			this.frameLengths = maya ? null : animation.getFrameLengths();
 			this.animation = new AnimationController(client, animation);
 			// Hold the last frame until it is removed before the next frame is drawn (a frame with no length
 			// can't be held: the controller would keep stepping past it)
@@ -244,10 +284,25 @@ public final class EffectPlayer
 		@Override
 		public void tick(int ticksSinceLastFrame)
 		{
-			if (!done)
+			if (done)
+			{
+				return;
+			}
+			if (excerpt == null)
 			{
 				animation.tick(ticksSinceLastFrame);
+				return;
 			}
+			elapsed += ticksSinceLastFrame;
+			int cycle = excerpt.at(elapsed, length);
+			int frame = maya ? cycle : Excerpt.frameAt(frameLengths, cycle);
+			if (cycle < 0 || frame < 0)
+			{
+				// Removed before the next frame is drawn; until then the frame shown stays
+				done = true;
+				return;
+			}
+			animation.setFrame(frame);
 		}
 
 		@Override
