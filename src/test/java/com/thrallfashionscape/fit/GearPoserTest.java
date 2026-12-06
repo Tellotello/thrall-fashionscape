@@ -170,6 +170,183 @@ public class GearPoserTest
 		assertEquals(false, poser.pose(new float[5], new float[5], new float[5]));
 	}
 
+	/** The toy thrall with weapons fitted to its main hand (bone 2), turned and scaled like a real fit. */
+	private static Rig toyRigWithWeapon(float roll, float scale)
+	{
+		float[] same = {0f, 0f, 0f};
+		SlotFit identity = new SlotFit(0, same, same, 0f, 0f, 0f, 1f);
+		SlotFit weapon = new SlotFit(2, same, same, 0f, 0f, roll, scale);
+		return new Rig("Toy", 1, 12,
+			new Anchor[]{new Anchor(0, 1, 2), new Anchor(3, 4, 5), new Anchor(6, 7, 8), new Anchor(9, 10, 11)},
+			new int[0], new int[0],
+			new SlotFit[]{identity, identity, identity, weapon, identity});
+	}
+
+	/**
+	 * Merges like the client: each position cut to whole numbers, vertices at the same cut position welded, the
+	 * order shuffled.
+	 */
+	private static float[][] clientMerge(float[][] thrall, float[] gx, float[] gy, float[] gz, float[]... extra)
+	{
+		List<float[]> unique = new ArrayList<>();
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		List<float[]> all = new ArrayList<>();
+		for (int v = 0; v < thrall[0].length; v++)
+		{
+			all.add(new float[]{thrall[0][v], thrall[1][v], thrall[2][v]});
+		}
+		for (int v = 0; v < gx.length; v++)
+		{
+			all.add(new float[]{gx[v], gy[v], gz[v]});
+		}
+		Collections.addAll(all, extra);
+		for (float[] p : all)
+		{
+			float[] cut = {(int) p[0], (int) p[1], (int) p[2]};
+			if (seen.add(cut[0] + "," + cut[1] + "," + cut[2]))
+			{
+				unique.add(cut);
+			}
+		}
+		Collections.shuffle(unique, new Random(3));
+		float[][] out = new float[3][unique.size()];
+		for (int v = 0; v < unique.size(); v++)
+		{
+			for (int c = 0; c < 3; c++)
+			{
+				out[c][v] = unique.get(v)[c];
+			}
+		}
+		return out;
+	}
+
+	@Test
+	public void bindsEveryGearVertexThroughTheClientsWholeNumberMerge()
+	{
+		// A turned and scaled fit puts gear between whole numbers; the client's merge would cut them
+		Rig rig = toyRigWithWeapon(23f, 1.07f);
+		float[][] t = toyThrall();
+		float[] gx = {-31, -27, -35, -29}, gy = {-55, -80, -30, -66}, gz = {1, 3, -2, 7};
+		byte[] anchorOf = new byte[4];
+		rig.place(Slot.WEAPON, gx, gy, gz, 0, 4, anchorOf);
+		for (int i = 0; i < 4; i++)
+		{
+			assertEquals(Math.round(gx[i]), gx[i], 0f);
+			assertEquals(Math.round(gy[i]), gy[i], 0f);
+			assertEquals(Math.round(gz[i]), gz[i], 0f);
+		}
+
+		float[][] m = clientMerge(t, gx, gy, gz);
+		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 4, anchorOf));
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, m[0], m[1], m[2], m[0].length);
+		assertNotNull(poser);
+		assertEquals(4, poser.getGearVertexCount());
+	}
+
+	@Test
+	public void aVertexNothingMovesRefusesToBind()
+	{
+		Rig rig = toyRigWithWeapon(0f, 1f);
+		float[][] t = toyThrall();
+		float[] gx = {-31, -27}, gy = {-55, -80}, gz = {1, 3};
+		byte[] anchorOf = new byte[2];
+		rig.place(Slot.WEAPON, gx, gy, gz, 0, 2, anchorOf);
+		// The model holds a vertex that is neither the thrall's nor any gear's
+		float[][] m = clientMerge(t, gx, gy, gz, new float[]{500, 500, 500});
+		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 2, anchorOf));
+		assertNull(MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, m[0], m[1], m[2], m[0].length));
+	}
+
+	@Test
+	public void steadyWeaponKeepsTheTorsosTurnButStaysInTheHand()
+	{
+		Rig rig = toyRigWithWeapon(0f, 1f);
+		float[][] t = toyThrall();
+		float[] gx = {-31, -27, -35}, gy = {-55, -80, -30}, gz = {1, 3, -2};
+		byte[] anchorOf = new byte[3];
+		rig.place(Slot.WEAPON, gx, gy, gz, 0, 3, anchorOf);
+		float[] x = concat(t[0], gx), y = concat(t[1], gy), z = concat(t[2], gz);
+		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf));
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, x, y, z, x.length);
+		assertNotNull(poser);
+
+		// Swing the hand bone (vertices 6..8) a quarter turn around y about its centre, then move it 5 along x
+		float cx = (x[6] + x[7] + x[8]) / 3f, cz = (z[6] + z[7] + z[8]) / 3f;
+		float[] px = x.clone(), py = y.clone(), pz = z.clone();
+		for (int v : new int[]{6, 7, 8})
+		{
+			px[v] = cx + (z[v] - cz) + 5;
+			pz[v] = cz - (x[v] - cx);
+		}
+
+		// Steady: the weapon only moves with the hand, without turning
+		float[] sx = px.clone(), sy = py.clone(), sz = pz.clone();
+		assertTrue(poser.pose(sx, sy, sz, 0f));
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(gx[i] + 5, sx[12 + i], EPS);
+			assertEquals(gy[i], sy[12 + i], EPS);
+			assertEquals(gz[i], sz[12 + i], EPS);
+		}
+
+		// Following: it turns with the hand
+		assertTrue(poser.pose(px, py, pz, 1f));
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(cx + (gz[i] - cz) + 5, px[12 + i], EPS);
+			assertEquals(gy[i], py[12 + i], EPS);
+			assertEquals(cz - (gx[i] - cx), pz[12 + i], EPS);
+		}
+	}
+
+	@Test
+	public void heldGearCanStayWithTheTorsoWhileTheHandFlails()
+	{
+		Rig rig = toyRigWithWeapon(0f, 1f);
+		// While walking: the torso's turn, and only 40% of the hand's move away from where the torso carries it
+		rig.setHold(new Hold(0f, 0.4f, 1f, 1f));
+		float[][] t = toyThrall();
+		float[] gx = {-31, -27, -35}, gy = {-55, -80, -30}, gz = {1, 3, -2};
+		byte[] anchorOf = new byte[3];
+		rig.place(Slot.WEAPON, gx, gy, gz, 0, 3, anchorOf);
+		float[] x = concat(t[0], gx), y = concat(t[1], gy), z = concat(t[2], gz);
+		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf));
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, x, y, z, x.length);
+		assertNotNull(poser);
+
+		// The hand (6..8) swings a quarter turn about its centre and moves 5 along x; the torso (3..5) moves 3 down
+		float cx = (x[6] + x[7] + x[8]) / 3f, cz = (z[6] + z[7] + z[8]) / 3f;
+		float[] px = x.clone(), py = y.clone(), pz = z.clone();
+		for (int v : new int[]{6, 7, 8})
+		{
+			px[v] = cx + (z[v] - cz) + 5;
+			pz[v] = cz - (x[v] - cx);
+		}
+		for (int v : new int[]{3, 4, 5})
+		{
+			py[v] += 3;
+		}
+
+		// Walking: 40% of the hand's 5 along x, 60% of the torso's 3 down, no turn
+		float[] wx = px.clone(), wy = py.clone(), wz = pz.clone();
+		assertTrue(poser.pose(wx, wy, wz, 0f));
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(gx[i] + 2f, wx[12 + i], EPS);
+			assertEquals(gy[i] + 1.8f, wy[12 + i], EPS);
+			assertEquals(gz[i], wz[12 + i], EPS);
+		}
+
+		// Attacking: fully in the hand
+		assertTrue(poser.pose(px, py, pz, 1f));
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(cx + (gz[i] - cz) + 5, px[12 + i], EPS);
+			assertEquals(gy[i], py[12 + i], EPS);
+			assertEquals(cz - (gx[i] - cx), pz[12 + i], EPS);
+		}
+	}
+
 	private static float[] concat(float[] a, float[] b)
 	{
 		float[] out = new float[a.length + b.length];

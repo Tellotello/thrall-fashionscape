@@ -30,8 +30,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Binds gear in a model made by the client's model merge. The merge welds vertices that share a position and adds
- * them in the order faces use them, so indices change; vertices are found again by their exact position instead.
+ * Binds gear in a model made by the client's model merge. The merge cuts each position to whole numbers, welds
+ * vertices that then share a position, and adds them in the order faces use them, so indices change; vertices are
+ * found again by their position, cut the same way.
  */
 public final class MergedBinder
 {
@@ -60,7 +61,8 @@ public final class MergedBinder
 	 * @param thrallX,Y,Z the thrall's resting vertices before the merge (the rig's own indices)
 	 * @param parts       the gear pieces that went into the merge
 	 * @param mergedX,Y,Z the merged model's resting vertices
-	 * @return a poser for the merged model, or null if the thrall's bones can't be found in it
+	 * @return a poser for the merged model, or null if the thrall's bones can't be found in it or some of its
+	 * vertices can't be tied to a bone
 	 */
 	public static GearPoser bind(Rig rig, float[] thrallX, float[] thrallY, float[] thrallZ, int thrallCount,
 		List<Part> parts, float[] mergedX, float[] mergedY, float[] mergedZ, int mergedCount)
@@ -119,24 +121,33 @@ public final class MergedBinder
 			}
 		}
 
+		// A vertex that is neither the thrall's nor tied to a bone would be thrown about by the thrall's animation
+		for (int v = 0; v < mergedCount; v++)
+		{
+			if (!isThrall[v] && !taken[v])
+			{
+				return null;
+			}
+		}
+
 		int[] usedVertices = new int[n];
 		byte[] usedAnchors = new byte[n];
 		System.arraycopy(vertices, 0, usedVertices, 0, n);
 		System.arraycopy(anchorOf, 0, usedAnchors, 0, n);
-		return GearPoser.bind(anchors, mergedX, mergedY, mergedZ, usedVertices, usedAnchors);
+		return GearPoser.bind(anchors, mergedX, mergedY, mergedZ, usedVertices, usedAnchors, rig.getSteadiedBy(),
+			rig.getHold());
 	}
 
-	/** An exact vertex position. */
+	/** A vertex position cut to whole numbers, as the client's merge does. */
 	private static final class Key
 	{
 		private final int x, y, z;
 
 		Key(float x, float y, float z)
 		{
-			// Adding zero turns -0 into 0, so both find the same vertex
-			this.x = Float.floatToIntBits(x + 0f);
-			this.y = Float.floatToIntBits(y + 0f);
-			this.z = Float.floatToIntBits(z + 0f);
+			this.x = (int) x;
+			this.y = (int) y;
+			this.z = (int) z;
 		}
 
 		@Override

@@ -149,7 +149,7 @@ public final class OutfitModelBuilder
 			model.getVerticesCount());
 		if (poser == null)
 		{
-			log.debug("{}: bones not found in the merged model", rig.getName());
+			log.debug("{}: gear can't be tied to the thrall's bones", rig.getName());
 			return null;
 		}
 

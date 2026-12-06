@@ -93,7 +93,10 @@ public final class Rigs
 			new SlotFit(TORSO, PLAYER_TORSO, new float[]{0f, -155f, -3f}, 0f, 0f, 0f, 1.1f),
 			new SlotFit(TORSO, PLAYER_TORSO, new float[]{0f, -155f, -4f}, 0f, 0f, 0f, 1.1f),
 			new SlotFit(MAIN_HAND, PLAYER_MAIN_HAND, new float[]{-62f, -124f, -2f}, 0f, 0f, 29f, 1.0f),
-			new SlotFit(OFF_HAND, PLAYER_OFF_HAND, new float[]{62f, -124f, -3f}, 0f, 0f, -29f, 1.0f)));
+			new SlotFit(OFF_HAND, PLAYER_OFF_HAND, new float[]{62f, -124f, -3f}, 0f, 0f, -29f, 1.0f)),
+		// Its arms flail in every direction: held gear mostly stays with the torso while walking, and only half
+		// follows the hands' turn while attacking
+		new Hold(0f, 0.3f, 0.5f, 0.6f));
 
 	private Rigs()
 	{

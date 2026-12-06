@@ -46,6 +46,8 @@ public final class ThrallDrawer extends RuneLiteObjectController
 {
 	/** How often, in frames, the plain thrall is also animated to compare costs. */
 	private static final int BARE_SAMPLE_EVERY = 30;
+	/** How long held gear takes to go from steady (walking, standing) to swinging with the hand (attacking). */
+	private static final float ATTACK_BLEND_NANOS = 150_000_000f;
 
 	private final Client client;
 	@Getter
@@ -69,6 +71,9 @@ public final class ThrallDrawer extends RuneLiteObjectController
 	private int poseFrame = -1;
 	private int poseElapsed;
 	private int frameCount;
+	// 0 while walking or standing, 1 while attacking, between while changing over; below 0 until the first frame
+	private float attacking = -1f;
+	private long lastFrameNanos;
 
 	public ThrallDrawer(Client client)
 	{
@@ -237,10 +242,31 @@ public final class ThrallDrawer extends RuneLiteObjectController
 			// Not animating: the gear is already in place on the resting model
 			return model.getModel();
 		}
-		model.getPoser().pose(animated.getVerticesX(), animated.getVerticesY(), animated.getVerticesZ());
+		model.getPoser().pose(animated.getVerticesX(), animated.getVerticesY(), animated.getVerticesZ(),
+			attacking(now));
 		animated.calculateBoundsCylinder();
 		meter.frame(t1 - t0, System.nanoTime() - t1);
 		return animated;
+	}
+
+	/**
+	 * Whether the thrall is doing something (attacking) rather than only walking or standing: the rig holds its gear
+	 * differently for each, so a weapon isn't flung around by the walk's arm swing. Changes blend over a few frames.
+	 */
+	private float attacking(long now)
+	{
+		float target = action != null ? 1f : 0f;
+		if (attacking < 0f)
+		{
+			attacking = target;
+		}
+		else
+		{
+			float step = (now - lastFrameNanos) / ATTACK_BLEND_NANOS;
+			attacking = target > attacking ? Math.min(target, attacking + step) : Math.max(target, attacking - step);
+		}
+		lastFrameNanos = now;
+		return attacking;
 	}
 
 	private Model animate(Model model)
@@ -289,5 +315,6 @@ public final class ThrallDrawer extends RuneLiteObjectController
 		pose = null;
 		poseId = -1;
 		poseFrame = -1;
+		attacking = -1f;
 	}
 }

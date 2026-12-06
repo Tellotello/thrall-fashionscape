@@ -28,6 +28,10 @@ package com.thrallfashionscape.fit;
 /**
  * Keeps gear on a moving thrall. Built once per outfit from the resting model, then each frame it reads where the
  * thrall's bones are and moves every gear vertex with its bone: a few multiply-adds per vertex, no allocation.
+ * <p>
+ * A bone can be steadied by another: its gear can keep the other bone's turn instead of its own, and stay where the
+ * bone would be if it hadn't moved against the other. How much, while walking and while attacking, is the rig's
+ * {@link Hold}. A weapon steadied by the torso doesn't whirl around or get flung about as the arm swings.
  */
 public final class GearPoser
 {
@@ -37,11 +41,19 @@ public final class GearPoser
 	private final float[] lx;
 	private final float[] ly;
 	private final float[] lz;
+	private final int[] steadiedBy;
+	// Per anchor, its resting axes measured along its steadying bone's resting axes (3 x 3)
+	private final float[] steadyAxes;
+	// Per anchor, its resting origin measured from its steadying bone's resting origin, along that bone's axes
+	private final float[] steadyOffset;
+	private final Hold hold;
 	private final float[] frames;
+	private final float[] used;
 	private final boolean[] valid;
 	private final int maxVertex;
 
-	private GearPoser(Anchor[] anchors, int[] vertices, byte[] anchorOf, float[] lx, float[] ly, float[] lz)
+	private GearPoser(Anchor[] anchors, int[] vertices, byte[] anchorOf, float[] lx, float[] ly, float[] lz,
+		int[] steadiedBy, float[] steadyAxes, float[] steadyOffset, Hold hold)
 	{
 		this.anchors = anchors;
 		this.vertices = vertices;
@@ -49,7 +61,12 @@ public final class GearPoser
 		this.lx = lx;
 		this.ly = ly;
 		this.lz = lz;
+		this.steadiedBy = steadiedBy;
+		this.steadyAxes = steadyAxes;
+		this.steadyOffset = steadyOffset;
+		this.hold = hold;
 		this.frames = new float[anchors.length * 12];
+		this.used = new float[anchors.length * 12];
 		this.valid = new boolean[anchors.length];
 		int max = 0;
 		for (Anchor anchor : anchors)
@@ -72,12 +89,54 @@ public final class GearPoser
 	 */
 	public static GearPoser bind(Anchor[] anchors, float[] x, float[] y, float[] z, int[] vertices, byte[] anchorOf)
 	{
+		return bind(anchors, x, y, z, vertices, anchorOf, null, Hold.IN_HAND);
+	}
+
+	/**
+	 * @param steadiedBy per bone, the bone that steadies its gear, or -1; null for none
+	 * @param hold       how much steadied gear follows its own bone, while walking and while attacking
+	 * @see #bind(Anchor[], float[], float[], float[], int[], byte[])
+	 */
+	public static GearPoser bind(Anchor[] anchors, float[] x, float[] y, float[] z, int[] vertices, byte[] anchorOf,
+		int[] steadiedBy, Hold hold)
+	{
 		float[] rest = new float[anchors.length * 12];
 		for (int k = 0; k < anchors.length; k++)
 		{
 			if (anchors[k].maxVertex() >= x.length || !anchors[k].frame(x, y, z, rest, k * 12))
 			{
 				return null;
+			}
+		}
+
+		int[] steady = new int[anchors.length];
+		float[] steadyAxes = new float[anchors.length * 9];
+		float[] steadyOffset = new float[anchors.length * 3];
+		for (int k = 0; k < anchors.length; k++)
+		{
+			int s = steadiedBy == null || k >= steadiedBy.length ? -1 : steadiedBy[k];
+			steady[k] = s >= 0 && s < anchors.length && s != k ? s : -1;
+			if (steady[k] < 0)
+			{
+				continue;
+			}
+			int ko = k * 12;
+			int so = steady[k] * 12;
+			for (int j = 0; j < 3; j++)
+			{
+				int sj = so + 3 + j * 3;
+				steadyOffset[k * 3 + j] = (rest[ko] - rest[so]) * rest[sj] + (rest[ko + 1] - rest[so + 1]) * rest[sj + 1]
+					+ (rest[ko + 2] - rest[so + 2]) * rest[sj + 2];
+			}
+			for (int a = 0; a < 3; a++)
+			{
+				for (int j = 0; j < 3; j++)
+				{
+					int ka = k * 12 + 3 + a * 3;
+					int sj = steady[k] * 12 + 3 + j * 3;
+					steadyAxes[k * 9 + a * 3 + j] = rest[ka] * rest[sj] + rest[ka + 1] * rest[sj + 1]
+						+ rest[ka + 2] * rest[sj + 2];
+				}
 			}
 		}
 
@@ -97,7 +156,8 @@ public final class GearPoser
 			ly[i] = dx * rest[f + 6] + dy * rest[f + 7] + dz * rest[f + 8];
 			lz[i] = dx * rest[f + 9] + dy * rest[f + 10] + dz * rest[f + 11];
 		}
-		return new GearPoser(anchors, vertices.clone(), anchorOf.clone(), lx, ly, lz);
+		return new GearPoser(anchors, vertices.clone(), anchorOf.clone(), lx, ly, lz, steady, steadyAxes, steadyOffset,
+			hold == null ? Hold.IN_HAND : hold);
 	}
 
 	public int getGearVertexCount()
@@ -106,11 +166,34 @@ public final class GearPoser
 	}
 
 	/**
-	 * Moves the gear vertices to follow the thrall's posed vertices in the same arrays.
+	 * Moves the gear vertices to follow the thrall's posed vertices in the same arrays, every bone fully.
 	 *
 	 * @return false if the arrays are too short for this outfit
 	 */
 	public boolean pose(float[] x, float[] y, float[] z)
+	{
+		return pose(x, y, z, 1f, 1f);
+	}
+
+	/**
+	 * Moves the gear vertices to follow the thrall's posed vertices in the same arrays, steadied gear held as the
+	 * rig's {@link Hold} says.
+	 *
+	 * @param attacking 0 while the thrall walks or stands, 1 while it attacks, between while changing over
+	 * @return false if the arrays are too short for this outfit
+	 */
+	public boolean pose(float[] x, float[] y, float[] z, float attacking)
+	{
+		float a = Math.max(0f, Math.min(1f, attacking));
+		return pose(x, y, z, hold.turn(a), hold.move(a));
+	}
+
+	/**
+	 * @param turn for steadied bones, how much their gear turns with the bone itself: 1 fully, 0 not at all (it
+	 *             keeps its steadying bone's turn)
+	 * @param move likewise, how much it moves with the bone: 0 keeps it where the bone was against its steadying bone
+	 */
+	private boolean pose(float[] x, float[] y, float[] z, float turn, float move)
 	{
 		if (x.length <= maxVertex || y.length <= maxVertex || z.length <= maxVertex)
 		{
@@ -121,8 +204,13 @@ public final class GearPoser
 		{
 			valid[k] = anchors[k].frame(x, y, z, frames, k * 12);
 		}
+		System.arraycopy(frames, 0, used, 0, frames.length);
+		if (turn < 1f || move < 1f)
+		{
+			steady(turn, move);
+		}
 
-		final float[] f = frames;
+		final float[] f = used;
 		final int[] vs = vertices;
 		for (int i = 0; i < vs.length; i++)
 		{
@@ -138,6 +226,97 @@ public final class GearPoser
 			y[v] = f[o + 1] + a * f[o + 4] + b * f[o + 7] + c * f[o + 10];
 			z[v] = f[o + 2] + a * f[o + 5] + b * f[o + 8] + c * f[o + 11];
 		}
+		return true;
+	}
+
+	/**
+	 * Turns each steadied bone's axes in {@link #used} towards the turn of its steadying bone, and moves its origin
+	 * towards where its steadying bone carries it.
+	 */
+	private void steady(float turn, float move)
+	{
+		float keepTurn = 1f - turn;
+		float keepPlace = 1f - move;
+		for (int k = 0; k < anchors.length; k++)
+		{
+			int s = steadiedBy[k];
+			if (s < 0 || !valid[k] || !valid[s])
+			{
+				continue;
+			}
+			int so = s * 12;
+			int sa = so + 3;
+			int ko = k * 12;
+			float o0 = steadyOffset[k * 3], o1 = steadyOffset[k * 3 + 1], o2 = steadyOffset[k * 3 + 2];
+			for (int d = 0; d < 3; d++)
+			{
+				float carried = frames[so + d] + o0 * frames[sa + d] + o1 * frames[sa + 3 + d] + o2 * frames[sa + 6 + d];
+				used[ko + d] = move * frames[ko + d] + keepPlace * carried;
+			}
+			for (int a = 0; a < 3; a++)
+			{
+				// The bone's resting axis, carried along by the steadying bone's turn since rest
+				int m = k * 9 + a * 3;
+				float c0 = steadyAxes[m], c1 = steadyAxes[m + 1], c2 = steadyAxes[m + 2];
+				int o = k * 12 + 3 + a * 3;
+				for (int d = 0; d < 3; d++)
+				{
+					float carried = c0 * frames[sa + d] + c1 * frames[sa + 3 + d] + c2 * frames[sa + 6 + d];
+					used[o + d] = turn * frames[o + d] + keepTurn * carried;
+				}
+			}
+			if (turn > 0f && turn < 1f && !square(ko + 3))
+			{
+				// The two turns were nearly opposite: keep the steadying bone's
+				for (int a = 0; a < 3; a++)
+				{
+					int m = k * 9 + a * 3;
+					int o = ko + 3 + a * 3;
+					for (int d = 0; d < 3; d++)
+					{
+						used[o + d] = steadyAxes[m] * frames[sa + d] + steadyAxes[m + 1] * frames[sa + 3 + d]
+							+ steadyAxes[m + 2] * frames[sa + 6 + d];
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Makes the three axes at {@code o} in {@link #used} square and unit length again after blending two turns, so
+	 * the gear keeps its shape halfway through. The third axis is rebuilt from the first two, as {@link Anchor} does.
+	 *
+	 * @return false if the blend left no usable first or second axis
+	 */
+	private boolean square(int o)
+	{
+		final float[] f = used;
+		float ul = (float) Math.sqrt(f[o] * f[o] + f[o + 1] * f[o + 1] + f[o + 2] * f[o + 2]);
+		if (ul < 1e-3f)
+		{
+			return false;
+		}
+		float ux = f[o] / ul, uy = f[o + 1] / ul, uz = f[o + 2] / ul;
+		float dot = f[o + 3] * ux + f[o + 4] * uy + f[o + 5] * uz;
+		float sx = f[o + 3] - dot * ux, sy = f[o + 4] - dot * uy, sz = f[o + 5] - dot * uz;
+		float sl = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+		if (sl < 1e-3f)
+		{
+			return false;
+		}
+		sx /= sl;
+		sy /= sl;
+		sz /= sl;
+		f[o] = ux;
+		f[o + 1] = uy;
+		f[o + 2] = uz;
+		f[o + 3] = sx;
+		f[o + 4] = sy;
+		f[o + 5] = sz;
+		// w = u x s
+		f[o + 6] = uy * sz - uz * sy;
+		f[o + 7] = uz * sx - ux * sz;
+		f[o + 8] = ux * sy - uy * sx;
 		return true;
 	}
 }

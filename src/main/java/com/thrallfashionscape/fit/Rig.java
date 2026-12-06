@@ -34,6 +34,9 @@ public final class Rig
 	/** Player-space x beyond which a weapon's vertices belong to the off hand (dual-wield weapons like claws). */
 	static final float OFF_HAND_X = 12f;
 
+	/** Per anchor, the bone that steadies it: the hands' gear can keep the torso's turn and place. */
+	private static final int[] STEADIED_BY = {-1, -1, Rigs.TORSO, Rigs.TORSO};
+
 	private final String name;
 	private final int modelId;
 	private final int vertexCount;
@@ -41,14 +44,27 @@ public final class Rig
 	private final int[] ownWeapon;
 	private final int[] ownHat;
 	final SlotFit[] fits;
+	private volatile Hold hold;
+
+	/**
+	 * A rig whose held gear keeps the torso's turn while walking and is fully in the hand while attacking.
+	 *
+	 * @see #Rig(String, int, int, Anchor[], int[], int[], SlotFit[], Hold)
+	 */
+	public Rig(String name, int modelId, int vertexCount, Anchor[] anchors, int[] ownWeapon, int[] ownHat,
+		SlotFit[] fits)
+	{
+		this(name, modelId, vertexCount, anchors, ownWeapon, ownHat, fits, Hold.STEADY_UNTIL_ATTACKING);
+	}
 
 	/**
 	 * @param ownWeapon vertices of the thrall's own weapon, if its model has one
 	 * @param ownHat    vertices of the thrall's own hat, hidden under head gear that covers the hair
 	 * @param fits      indexed by {@link Slot#ordinal()}
+	 * @param hold      how held gear follows the hands
 	 */
 	public Rig(String name, int modelId, int vertexCount, Anchor[] anchors, int[] ownWeapon, int[] ownHat,
-		SlotFit[] fits)
+		SlotFit[] fits, Hold hold)
 	{
 		if (fits.length != Slot.values().length)
 		{
@@ -61,6 +77,7 @@ public final class Rig
 		this.ownWeapon = ownWeapon;
 		this.ownHat = ownHat;
 		this.fits = fits;
+		this.hold = hold;
 		for (Anchor anchor : anchors)
 		{
 			if (anchor.maxVertex() >= vertexCount)
@@ -115,6 +132,25 @@ public final class Rig
 	}
 
 	/**
+	 * @return per anchor, the anchor that steadies its gear (see {@link GearPoser}), or -1
+	 */
+	public int[] getSteadiedBy()
+	{
+		return STEADIED_BY.clone();
+	}
+
+	public Hold getHold()
+	{
+		return hold;
+	}
+
+	/** Replaces how held gear follows the hands, for tuning live in the dev client. */
+	public void setHold(Hold hold)
+	{
+		this.hold = hold;
+	}
+
+	/**
 	 * Marks the thrall's own faces that gear replaces: its weapon when given one, its hat under covering head gear.
 	 * A face is hidden when all three of its vertices belong to the part.
 	 *
@@ -160,7 +196,8 @@ public final class Rig
 
 	/**
 	 * Moves one gear piece from its place on a player to its place on this resting thrall, and records which bone
-	 * each of its vertices follows.
+	 * each of its vertices follows. Positions come out as whole numbers: the client's model merge cuts them to whole
+	 * numbers anyway, and rounding first keeps each vertex nearest where the fit put it.
 	 *
 	 * @param x,y,z        vertex positions, changed in place for {@code from..to-1}
 	 * @param anchorOf     receives the bone index for each moved vertex
@@ -174,6 +211,9 @@ public final class Rig
 			// A weapon reaching across to the off hand (claws) puts that half in the off hand
 			SlotFit fit = slot == Slot.WEAPON && x[i] > OFF_HAND_X ? off : main;
 			fit.apply(x, y, z, i);
+			x[i] = Math.round(x[i]);
+			y[i] = Math.round(y[i]);
+			z[i] = Math.round(z[i]);
 			anchorOf[i] = (byte) fit.anchor;
 		}
 	}
