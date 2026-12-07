@@ -25,13 +25,15 @@
 
 package com.thrallfashionscape.render;
 
+import com.thrallfashionscape.fit.FaceOrder;
 import com.thrallfashionscape.fit.GearPoser;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import net.runelite.api.Model;
 
 /**
- * A thrall merged with its gear, lit once, plus what keeps the gear on it while it animates.
+ * A thrall merged with its gear, lit once, plus what keeps the gear on it while it animates and the order its faces
+ * are drawn in.
  */
 @Getter
 @RequiredArgsConstructor
@@ -39,6 +41,8 @@ public final class DressedModel
 {
 	private final Model model;
 	private final GearPoser poser;
+	/** Null when the thrall has no ground circle to keep under the gear. */
+	private final FaceOrder order;
 	private final int thrallVertices;
 	private final int vertices;
 	private final int faces;

@@ -25,6 +25,7 @@
 
 package com.thrallfashionscape.render;
 
+import com.thrallfashionscape.fit.FaceOrder;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntPredicate;
@@ -35,12 +36,13 @@ import net.runelite.api.Model;
 import net.runelite.api.NPC;
 import net.runelite.api.Perspective;
 import net.runelite.api.RuneLiteObjectController;
+import net.runelite.api.WorldEntity;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 
 /**
- * Draws our dressed thrall in place of the real one (which a render callback hides): same tile position, facing
- * and animation frame every frame, with the gear moved to follow its bones. Client thread only.
+ * Draws our dressed thrall in place of the real one (which a render callback hides): same tile position, facing,
+ * animation frame and way of drawing every frame, with the gear moved to follow its bones. Client thread only.
  */
 public final class ThrallDrawer extends RuneLiteObjectController
 {
@@ -160,6 +162,8 @@ public final class ThrallDrawer extends RuneLiteObjectController
 		setLocation(location, level);
 		setZ(Perspective.getTileHeight(client, location, level));
 		setOrientation(npc.getCurrentOrientation());
+		// Drawn the way the real thrall is
+		setRenderMode(npc.getRenderMode());
 		if (moveWorldView)
 		{
 			client.registerRuneLiteObject(this);
@@ -240,13 +244,40 @@ public final class ThrallDrawer extends RuneLiteObjectController
 		if (animated == null || animated == model.getModel())
 		{
 			// Not animating: the gear is already in place on the resting model
+			order(model, model.getModel());
 			return model.getModel();
 		}
 		model.getPoser().pose(animated.getVerticesX(), animated.getVerticesY(), animated.getVerticesZ(),
 			attacking(now));
+		order(model, animated);
 		animated.calculateBoundsCylinder();
 		meter.frame(t1 - t0, System.nanoTime() - t1);
 		return animated;
+	}
+
+	/** Keeps the ground circle under the gear, with held items slotted in for this frame's camera. */
+	private void order(DressedModel dressed, Model shown)
+	{
+		FaceOrder order = dressed.getOrder();
+		byte[] priorities = shown.getFaceRenderPriorities();
+		if (order == null || priorities == null)
+		{
+			return;
+		}
+		order.sort(shown.getVerticesX(), shown.getVerticesY(), shown.getVerticesZ(), priorities,
+			(getOrientation() + worldTurn()) & 2047, client.getCameraYaw(), client.getCameraPitch());
+	}
+
+	/** How far the boat (or other world entity) the thrall is on is turned, if it's on one. */
+	private int worldTurn()
+	{
+		WorldView view = npc == null ? null : npc.getWorldView();
+		if (view == null || view.isTopLevel())
+		{
+			return 0;
+		}
+		WorldEntity entity = client.getTopLevelWorldView().worldEntities().byIndex(view.getId());
+		return entity == null ? 0 : entity.getOrientation();
 	}
 
 	/**

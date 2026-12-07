@@ -27,6 +27,7 @@ package com.thrallfashionscape.render;
 
 import com.thrallfashionscape.cache.GameCache;
 import com.thrallfashionscape.cache.ItemWear;
+import com.thrallfashionscape.fit.FaceOrder;
 import com.thrallfashionscape.fit.GearPoser;
 import com.thrallfashionscape.fit.MergedBinder;
 import com.thrallfashionscape.fit.Rig;
@@ -135,7 +136,15 @@ public final class OutfitModelBuilder
 			return null;
 		}
 
-		hideOwnParts(rig, thrall, merged, weapon, hat);
+		boolean ownFacesFirst = ownFacesFirst(thrall, merged);
+		if (!ownFacesFirst)
+		{
+			log.debug("{}: merged faces are not in the thrall's order", rig.getName());
+		}
+		else
+		{
+			hideOwnParts(rig, thrall, merged, weapon, hat);
+		}
 
 		Model model = merged.light(AMBIENT, CONTRAST, -30, -50, -30);
 		if (model == null || model.getVerticesCount() != merged.getVerticesCount())
@@ -153,9 +162,16 @@ public final class OutfitModelBuilder
 			return null;
 		}
 
-		log.debug("{} dressed: {} vertices ({} thrall, {} gear), {} faces", rig.getName(), model.getVerticesCount(),
-			thrall.getVerticesCount(), poser.getGearVertexCount(), model.getFaceCount());
-		return new DressedModel(model, poser, thrall.getVerticesCount(), model.getVerticesCount(), model.getFaceCount());
+		// Keeps the thrall's ground circle under its gear
+		FaceOrder order = !ownFacesFirst ? null : FaceOrder.build(model.getFaceRenderPriorities(), model.getFaceCount(),
+			thrall.getFaceCount(), model.getFaceIndices1(), model.getFaceIndices2(), model.getFaceIndices3(),
+			model.getVerticesY(), model.getVerticesCount());
+
+		log.debug("{} dressed: {} vertices ({} thrall, {} gear), {} faces, circle {}", rig.getName(),
+			model.getVerticesCount(), thrall.getVerticesCount(), poser.getGearVertexCount(), model.getFaceCount(),
+			order != null ? "kept under the gear" : "not found");
+		return new DressedModel(model, poser, order, thrall.getVerticesCount(), model.getVerticesCount(),
+			model.getFaceCount());
 	}
 
 	/**
@@ -202,6 +218,28 @@ public final class OutfitModelBuilder
 		return piece;
 	}
 
+	/** Whether the merge kept the thrall's faces first and in order, as {@link #hideOwnParts} and the order need. */
+	private static boolean ownFacesFirst(ModelData thrall, ModelData merged)
+	{
+		int faces = thrall.getFaceCount();
+		if (merged.getFaceCount() < faces)
+		{
+			return false;
+		}
+		int[] i1 = merged.getFaceIndices1();
+		int[] t1 = thrall.getFaceIndices1();
+		float[] tx = thrall.getVerticesX();
+		float[] mx = merged.getVerticesX();
+		for (int f = 0; f < faces; f++)
+		{
+			if (tx[t1[f]] != mx[i1[f]])
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
 	 * Hides the thrall's own weapon and hat under the gear that replaces them, by collapsing their faces. The merge
 	 * keeps faces in order, so the thrall's faces come first.
@@ -219,17 +257,6 @@ public final class OutfitModelBuilder
 		int[] i1 = merged.getFaceIndices1();
 		int[] i2 = merged.getFaceIndices2();
 		int[] i3 = merged.getFaceIndices3();
-		float[] tx = thrall.getVerticesX();
-		float[] mx = merged.getVerticesX();
-		// Check the thrall's faces really are first before changing any
-		for (int f = 0; f < faces; f++)
-		{
-			if (tx[thrall.getFaceIndices1()[f]] != mx[i1[f]])
-			{
-				log.debug("{}: merged faces are not in the thrall's order; not hiding its own parts", rig.getName());
-				return;
-			}
-		}
 		for (int f = 0; f < faces; f++)
 		{
 			if (hidden[f])
