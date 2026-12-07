@@ -25,6 +25,7 @@
 
 package com.thrallfashionscape.fit;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,14 +43,24 @@ public final class MergedBinder
 		final float[] x, y, z;
 		final int count;
 		final byte[] anchorOf;
+		final boolean draped;
 
 		public Part(float[] x, float[] y, float[] z, int count, byte[] anchorOf)
+		{
+			this(x, y, z, count, anchorOf, false);
+		}
+
+		/**
+		 * @param draped true for a cape: its lower part follows the rig's {@link Drape}, if it has one
+		 */
+		public Part(float[] x, float[] y, float[] z, int count, byte[] anchorOf, boolean draped)
 		{
 			this.x = x;
 			this.y = y;
 			this.z = z;
 			this.count = count;
 			this.anchorOf = anchorOf;
+			this.draped = draped;
 		}
 	}
 
@@ -94,6 +105,15 @@ public final class MergedBinder
 				return null;
 			}
 		}
+		// The drape's lower bone goes after the rig's own; without it a cape just follows the torso
+		Drape drape = rig.getDrape();
+		Anchor lower = drape == null ? null : drape.anchor.remap(thrallMap);
+		byte lowerIndex = (byte) anchors.length;
+		if (lower != null)
+		{
+			anchors = Arrays.copyOf(anchors, anchors.length + 1);
+			anchors[lowerIndex] = lower;
+		}
 
 		int total = 0;
 		for (Part part : parts)
@@ -102,6 +122,8 @@ public final class MergedBinder
 		}
 		int[] vertices = new int[total];
 		byte[] anchorOf = new byte[total];
+		float[] weights = new float[total];
+		boolean blends = false;
 		boolean[] taken = new boolean[mergedCount];
 		int n = 0;
 		for (Part part : parts)
@@ -117,6 +139,11 @@ public final class MergedBinder
 				taken[m] = true;
 				vertices[n] = m;
 				anchorOf[n] = part.anchorOf[i];
+				if (lower != null && part.draped)
+				{
+					weights[n] = drape.weight(part.y[i]);
+					blends |= weights[n] > 0f;
+				}
 				n++;
 			}
 		}
@@ -130,12 +157,18 @@ public final class MergedBinder
 			}
 		}
 
-		int[] usedVertices = new int[n];
-		byte[] usedAnchors = new byte[n];
-		System.arraycopy(vertices, 0, usedVertices, 0, n);
-		System.arraycopy(anchorOf, 0, usedAnchors, 0, n);
+		int[] usedVertices = Arrays.copyOf(vertices, n);
+		byte[] usedAnchors = Arrays.copyOf(anchorOf, n);
+		byte[] blendOf = null;
+		float[] blendWeight = null;
+		if (blends)
+		{
+			blendOf = new byte[n];
+			Arrays.fill(blendOf, lowerIndex);
+			blendWeight = Arrays.copyOf(weights, n);
+		}
 		return GearPoser.bind(anchors, mergedX, mergedY, mergedZ, usedVertices, usedAnchors, rig.getSteadiedBy(),
-			rig.getHold());
+			rig.getHold(), blendOf, blendWeight);
 	}
 
 	/** A vertex position cut to whole numbers, as the client's merge does. */

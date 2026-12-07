@@ -32,6 +32,9 @@ package com.thrallfashionscape.fit;
  * A bone can be steadied by another: its gear can keep the other bone's turn instead of its own, and stay where the
  * bone would be if it hadn't moved against the other. How much, while walking and while attacking, is the rig's
  * {@link Hold}. A weapon steadied by the torso doesn't whirl around or get flung about as the arm swings.
+ * <p>
+ * A gear vertex can also partly follow a second bone, its place blended between where each bone carries it: a cape's
+ * lower half following a thrall's lower body (see {@link Drape}).
  */
 public final class GearPoser
 {
@@ -41,6 +44,12 @@ public final class GearPoser
 	private final float[] lx;
 	private final float[] ly;
 	private final float[] lz;
+	// Per gear vertex, the second bone it partly follows, how much, and its coordinates along that bone; null for none
+	private final byte[] blendOf;
+	private final float[] blendWeight;
+	private final float[] bx;
+	private final float[] by;
+	private final float[] bz;
 	private final int[] steadiedBy;
 	// Per anchor, its resting axes measured along its steadying bone's resting axes (3 x 3)
 	private final float[] steadyAxes;
@@ -53,7 +62,8 @@ public final class GearPoser
 	private final int maxVertex;
 
 	private GearPoser(Anchor[] anchors, int[] vertices, byte[] anchorOf, float[] lx, float[] ly, float[] lz,
-		int[] steadiedBy, float[] steadyAxes, float[] steadyOffset, Hold hold)
+		byte[] blendOf, float[] blendWeight, float[] bx, float[] by, float[] bz, int[] steadiedBy, float[] steadyAxes,
+		float[] steadyOffset, Hold hold)
 	{
 		this.anchors = anchors;
 		this.vertices = vertices;
@@ -61,6 +71,11 @@ public final class GearPoser
 		this.lx = lx;
 		this.ly = ly;
 		this.lz = lz;
+		this.blendOf = blendOf;
+		this.blendWeight = blendWeight;
+		this.bx = bx;
+		this.by = by;
+		this.bz = bz;
 		this.steadiedBy = steadiedBy;
 		this.steadyAxes = steadyAxes;
 		this.steadyOffset = steadyOffset;
@@ -99,6 +114,17 @@ public final class GearPoser
 	 */
 	public static GearPoser bind(Anchor[] anchors, float[] x, float[] y, float[] z, int[] vertices, byte[] anchorOf,
 		int[] steadiedBy, Hold hold)
+	{
+		return bind(anchors, x, y, z, vertices, anchorOf, steadiedBy, hold, null, null);
+	}
+
+	/**
+	 * @param blendOf     per gear vertex, a second bone it partly follows; null for none
+	 * @param blendWeight per gear vertex, how much it follows that bone instead of its own: 0 not at all, 1 fully
+	 * @see #bind(Anchor[], float[], float[], float[], int[], byte[], int[], Hold)
+	 */
+	public static GearPoser bind(Anchor[] anchors, float[] x, float[] y, float[] z, int[] vertices, byte[] anchorOf,
+		int[] steadiedBy, Hold hold, byte[] blendOf, float[] blendWeight)
 	{
 		float[] rest = new float[anchors.length * 12];
 		for (int k = 0; k < anchors.length; k++)
@@ -156,8 +182,41 @@ public final class GearPoser
 			ly[i] = dx * rest[f + 6] + dy * rest[f + 7] + dz * rest[f + 8];
 			lz[i] = dx * rest[f + 9] + dy * rest[f + 10] + dz * rest[f + 11];
 		}
-		return new GearPoser(anchors, vertices.clone(), anchorOf.clone(), lx, ly, lz, steady, steadyAxes, steadyOffset,
-			hold == null ? Hold.IN_HAND : hold);
+
+		byte[] blendAt = null;
+		float[] weights = null;
+		float[] bx = null, by = null, bz = null;
+		if (blendOf != null && blendWeight != null)
+		{
+			for (int i = 0; i < count; i++)
+			{
+				float w = Math.max(0f, Math.min(1f, blendWeight[i]));
+				if (w == 0f || blendOf[i] < 0 || blendOf[i] >= anchors.length)
+				{
+					continue;
+				}
+				if (weights == null)
+				{
+					blendAt = new byte[count];
+					weights = new float[count];
+					bx = new float[count];
+					by = new float[count];
+					bz = new float[count];
+				}
+				int v = vertices[i];
+				int f = blendOf[i] * 12;
+				float dx = x[v] - rest[f];
+				float dy = y[v] - rest[f + 1];
+				float dz = z[v] - rest[f + 2];
+				blendAt[i] = blendOf[i];
+				weights[i] = w;
+				bx[i] = dx * rest[f + 3] + dy * rest[f + 4] + dz * rest[f + 5];
+				by[i] = dx * rest[f + 6] + dy * rest[f + 7] + dz * rest[f + 8];
+				bz[i] = dx * rest[f + 9] + dy * rest[f + 10] + dz * rest[f + 11];
+			}
+		}
+		return new GearPoser(anchors, vertices.clone(), anchorOf.clone(), lx, ly, lz, blendAt, weights, bx, by, bz,
+			steady, steadyAxes, steadyOffset, hold == null ? Hold.IN_HAND : hold);
 	}
 
 	public int getGearVertexCount()
@@ -212,6 +271,7 @@ public final class GearPoser
 
 		final float[] f = used;
 		final int[] vs = vertices;
+		final float[] weights = blendWeight;
 		for (int i = 0; i < vs.length; i++)
 		{
 			int k = anchorOf[i];
@@ -221,10 +281,23 @@ public final class GearPoser
 			}
 			int o = k * 12;
 			float a = lx[i], b = ly[i], c = lz[i];
+			float px = f[o] + a * f[o + 3] + b * f[o + 6] + c * f[o + 9];
+			float py = f[o + 1] + a * f[o + 4] + b * f[o + 7] + c * f[o + 10];
+			float pz = f[o + 2] + a * f[o + 5] + b * f[o + 8] + c * f[o + 11];
+			float w = weights == null ? 0f : weights[i];
+			if (w > 0f && valid[blendOf[i]])
+			{
+				// Towards where the second bone carries it
+				int q = blendOf[i] * 12;
+				float d = bx[i], e = by[i], g = bz[i];
+				px += w * (f[q] + d * f[q + 3] + e * f[q + 6] + g * f[q + 9] - px);
+				py += w * (f[q + 1] + d * f[q + 4] + e * f[q + 7] + g * f[q + 10] - py);
+				pz += w * (f[q + 2] + d * f[q + 5] + e * f[q + 8] + g * f[q + 11] - pz);
+			}
 			int v = vs[i];
-			x[v] = f[o] + a * f[o + 3] + b * f[o + 6] + c * f[o + 9];
-			y[v] = f[o + 1] + a * f[o + 4] + b * f[o + 7] + c * f[o + 10];
-			z[v] = f[o + 2] + a * f[o + 5] + b * f[o + 8] + c * f[o + 11];
+			x[v] = px;
+			y[v] = py;
+			z[v] = pz;
 		}
 		return true;
 	}

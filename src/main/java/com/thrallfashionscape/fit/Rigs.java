@@ -57,7 +57,10 @@ public final class Rigs
 			new SlotFit(TORSO, PLAYER_TORSO, new float[]{0f, -142f, -2f}, 0f, 0f, 0f, 1.0f),
 			new SlotFit(TORSO, PLAYER_TORSO, new float[]{0f, -142f, -3f}, 0f, 0f, 0f, 1.0f),
 			new SlotFit(MAIN_HAND, PLAYER_MAIN_HAND, new float[]{-47f, -102f, -1f}, 0f, 0f, 23f, 1.0f),
-			new SlotFit(OFF_HAND, PLAYER_OFF_HAND, new float[]{47f, -102f, -1f}, 0f, 0f, -23f, 1.0f)));
+			new SlotFit(OFF_HAND, PLAYER_OFF_HAND, new float[]{47f, -102f, -1f}, 0f, 0f, -23f, 1.0f)),
+		Hold.STEADY_UNTIL_ATTACKING,
+		// The ghost's tail sways back under the torso: the cape's lower half follows it
+		new Drape(new Anchor(5, 189, 386), -120f, -64f));
 
 	public static final Rig SKELETON = new Rig("Skeletal thrall", 41989, 1092,
 		new Anchor[]{

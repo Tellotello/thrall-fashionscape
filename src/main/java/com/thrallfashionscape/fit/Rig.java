@@ -45,6 +45,7 @@ public final class Rig
 	private final int[] ownHat;
 	final SlotFit[] fits;
 	private volatile Hold hold;
+	private final Drape drape;
 
 	/**
 	 * A rig whose held gear keeps the torso's turn while walking and is fully in the hand while attacking.
@@ -58,13 +59,25 @@ public final class Rig
 	}
 
 	/**
+	 * A rig whose cape follows only the torso.
+	 *
+	 * @see #Rig(String, int, int, Anchor[], int[], int[], SlotFit[], Hold, Drape)
+	 */
+	public Rig(String name, int modelId, int vertexCount, Anchor[] anchors, int[] ownWeapon, int[] ownHat,
+		SlotFit[] fits, Hold hold)
+	{
+		this(name, modelId, vertexCount, anchors, ownWeapon, ownHat, fits, hold, null);
+	}
+
+	/**
 	 * @param ownWeapon vertices of the thrall's own weapon, if its model has one
 	 * @param ownHat    vertices of the thrall's own hat, hidden under head gear that covers the hair
 	 * @param fits      indexed by {@link Slot#ordinal()}
 	 * @param hold      how held gear follows the hands
+	 * @param drape     how the cape follows a lower bone, or null if it follows only the torso
 	 */
 	public Rig(String name, int modelId, int vertexCount, Anchor[] anchors, int[] ownWeapon, int[] ownHat,
-		SlotFit[] fits, Hold hold)
+		SlotFit[] fits, Hold hold, Drape drape)
 	{
 		if (fits.length != Slot.values().length)
 		{
@@ -78,12 +91,17 @@ public final class Rig
 		this.ownHat = ownHat;
 		this.fits = fits;
 		this.hold = hold;
+		this.drape = drape;
 		for (Anchor anchor : anchors)
 		{
 			if (anchor.maxVertex() >= vertexCount)
 			{
 				throw new IllegalArgumentException("anchor outside the model");
 			}
+		}
+		if (drape != null && drape.anchor.maxVertex() >= vertexCount)
+		{
+			throw new IllegalArgumentException("drape anchor outside the model");
 		}
 	}
 
@@ -148,6 +166,14 @@ public final class Rig
 	public void setHold(Hold hold)
 	{
 		this.hold = hold;
+	}
+
+	/**
+	 * @return how the cape follows a lower bone, or null if it follows only the torso
+	 */
+	public Drape getDrape()
+	{
+		return drape;
 	}
 
 	/**

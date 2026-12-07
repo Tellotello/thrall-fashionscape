@@ -347,6 +347,81 @@ public class GearPoserTest
 		}
 	}
 
+	/** The toy thrall with its cape on the torso, the lower part draped onto the right hand's bone. */
+	private static Rig toyRigWithDrape()
+	{
+		float[] same = {0f, 0f, 0f};
+		SlotFit identity = new SlotFit(0, same, same, 0f, 0f, 0f, 1f);
+		SlotFit cape = new SlotFit(1, same, same, 0f, 0f, 0f, 1f);
+		return new Rig("Toy", 1, 12,
+			new Anchor[]{new Anchor(0, 1, 2), new Anchor(3, 4, 5), new Anchor(6, 7, 8), new Anchor(9, 10, 11)},
+			new int[0], new int[0],
+			new SlotFit[]{identity, cape, identity, identity, identity},
+			Hold.STEADY_UNTIL_ATTACKING,
+			new Drape(new Anchor(9, 10, 11), -60f, -40f));
+	}
+
+	@Test
+	public void aDrapedCapeBlendsFromTheTorsoOntoTheLowerBoneByHeight()
+	{
+		Rig rig = toyRigWithDrape();
+		float[][] t = toyThrall();
+		// Above the drape, halfway down it, below it
+		float[] gx = {2, -4, 6}, gy = {-80, -50, -30}, gz = {12, 14, 16};
+		byte[] anchorOf = new byte[3];
+		rig.place(Slot.CAPE, gx, gy, gz, 0, 3, anchorOf);
+		float[] x = concat(t[0], gx), y = concat(t[1], gy), z = concat(t[2], gz);
+
+		// The lower bone (vertices 9..11) moves 10 along x and 4 up
+		float[] px = x.clone(), py = y.clone(), pz = z.clone();
+		for (int v : new int[]{9, 10, 11})
+		{
+			px[v] += 10;
+			py[v] -= 4;
+		}
+
+		List<MergedBinder.Part> draped = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf, true));
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, draped, x, y, z, x.length);
+		assertNotNull(poser);
+		float[] dx = px.clone(), dy = py.clone(), dz = pz.clone();
+		assertTrue(poser.pose(dx, dy, dz));
+		float[] weight = {0f, 0.5f, 1f};
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(gx[i] + 10 * weight[i], dx[12 + i], EPS);
+			assertEquals(gy[i] - 4 * weight[i], dy[12 + i], EPS);
+			assertEquals(gz[i], dz[12 + i], EPS);
+		}
+
+		// Gear that isn't the cape stays wholly on its own bone
+		List<MergedBinder.Part> plain = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf));
+		GearPoser held = MergedBinder.bind(rig, t[0], t[1], t[2], 12, plain, x, y, z, x.length);
+		assertNotNull(held);
+		assertTrue(held.pose(px, py, pz));
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(gx[i], px[12 + i], EPS);
+			assertEquals(gy[i], py[12 + i], EPS);
+		}
+	}
+
+	@Test
+	public void theDrapeWeighsByRestingHeight()
+	{
+		Drape drape = new Drape(new Anchor(0, 1, 2), -120f, -64f);
+		assertEquals(0f, drape.weight(-150f), 0f);
+		assertEquals(0f, drape.weight(-120f), 0f);
+		assertEquals(0.5f, drape.weight(-92f), EPS);
+		assertEquals(1f, drape.weight(-64f), 0f);
+		assertEquals(1f, drape.weight(-20f), 0f);
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void aDrapeMustEndBelowWhereItStarts()
+	{
+		new Drape(new Anchor(0, 1, 2), -64f, -120f);
+	}
+
 	private static float[] concat(float[] a, float[] b)
 	{
 		float[] out = new float[a.length + b.length];

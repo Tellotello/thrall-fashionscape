@@ -113,7 +113,7 @@ public final class OutfitModelBuilder
 				rig.place(slot, piece.getVerticesX(), piece.getVerticesY(), piece.getVerticesZ(), 0, count, anchorOf);
 				pieces.add(piece);
 				parts.add(new MergedBinder.Part(piece.getVerticesX(), piece.getVerticesY(), piece.getVerticesZ(), count,
-					anchorOf));
+					anchorOf, slot == Slot.CAPE));
 				added = true;
 			}
 			weapon |= added && slot == Slot.WEAPON;
