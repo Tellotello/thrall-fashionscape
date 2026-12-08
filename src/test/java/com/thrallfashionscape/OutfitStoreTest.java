@@ -29,6 +29,7 @@ import com.google.gson.Gson;
 import com.thrallfashionscape.fit.Slot;
 import net.runelite.api.gameval.ItemID;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -60,6 +61,38 @@ public class OutfitStoreTest
 		store.choosePreset(ThrallType.GHOSTLY, Preset.NONE);
 		assertTrue(store.getOutfit(ThrallType.GHOSTLY).isBare());
 		assertEquals(Preset.NONE, store.getPreset(ThrallType.GHOSTLY));
+	}
+
+	@Test
+	public void presetsComeWithoutASpell()
+	{
+		for (Preset preset : new Preset[]{Preset.MAX, Preset.MID})
+		{
+			for (ThrallType type : ThrallType.values())
+			{
+				assertEquals(SignatureSpell.NONE, preset.outfitFor(type).getSpell());
+			}
+		}
+	}
+
+	@Test
+	public void clearingSpellsKeepsTheGearAndNamesThePresetAgain()
+	{
+		OutfitStore store = new OutfitStore();
+		store.setSpell(ThrallType.SKELETAL, SignatureSpell.DEATH_CHARGE);
+		store.setItem(ThrallType.GHOSTLY, Slot.HEAD, ItemID.RED_PARTYHAT);
+		store.setSpell(ThrallType.GHOSTLY, SignatureSpell.VENGEANCE);
+		assertEquals(Preset.CUSTOM, store.getPreset(ThrallType.SKELETAL));
+
+		assertTrue(store.clearSpells());
+		for (ThrallType type : ThrallType.values())
+		{
+			assertEquals(SignatureSpell.NONE, store.getOutfit(type).getSpell());
+		}
+		assertEquals(Preset.MAX, store.getPreset(ThrallType.SKELETAL));
+		assertEquals(Preset.CUSTOM, store.getPreset(ThrallType.GHOSTLY));
+		assertEquals(ItemID.RED_PARTYHAT, store.getOutfit(ThrallType.GHOSTLY).get(Slot.HEAD));
+		assertFalse(store.clearSpells());
 	}
 
 	@Test

@@ -204,6 +204,7 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		effects = new EffectPlayer(client, cache);
 		tracker = new ThrallTracker(client);
 		outfits.load(gson, config.outfits());
+		clearSpellsOnce();
 		otherPlugins.refresh();
 		renderCallbackManager.register(hideThrall);
 
@@ -273,6 +274,23 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 				break;
 			default:
 				break;
+		}
+	}
+
+	/**
+	 * Signature spells came with the presets at first, and some look like game signals (Death Charge's skull). They
+	 * are opt-in now, so spells saved before are taken off once; a spell picked in the side panel after that stays.
+	 */
+	private void clearSpellsOnce()
+	{
+		if (config.spellsCleared())
+		{
+			return;
+		}
+		configManager.setConfiguration(ThrallFashionscapeConfig.GROUP, ThrallFashionscapeConfig.SPELLS_CLEARED_KEY, true);
+		if (!config.outfits().isEmpty() && outfits.clearSpells())
+		{
+			saveOutfits();
 		}
 	}
 

@@ -150,6 +150,28 @@ public final class OutfitStore
 		update(type, outfit);
 	}
 
+	/**
+	 * Takes every outfit's signature spell off, naming the preset each then matches.
+	 *
+	 * @return true if any outfit had one
+	 */
+	public synchronized boolean clearSpells()
+	{
+		boolean changed = false;
+		for (ThrallType type : ThrallType.values())
+		{
+			Outfit outfit = entries.get(type).outfit;
+			if (outfit.getSpell() != SignatureSpell.NONE)
+			{
+				Outfit cleared = outfit.copy();
+				cleared.setSpell(SignatureSpell.NONE);
+				update(type, cleared);
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
 	/** Stores a changed outfit, naming the preset it matches, if any. */
 	private void update(ThrallType type, Outfit outfit)
 	{

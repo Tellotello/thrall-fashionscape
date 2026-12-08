@@ -12,8 +12,8 @@ your thrall's damage, accuracy and speed are unchanged.
 - **Cosmetic specs:** now and then (25% of attacks by default) one of your thrall's normal attacks shows its spec
   weapon and that weapon's special attack look, such as the dragon claws flash. The hit is still the thrall's
   normal hit. Set the chance to 0 to turn it off.
-- **Signature spells:** now and then your thrall shows a spell's casting look, such as Vengeance or Death Charge.
-  No spell is cast.
+- **Signature spells:** pick one in the side panel, such as Vengeance or Ward of Arceuus, and now and then (10% of
+  attacks by default) your thrall shows its casting look. None is picked until you choose one. No spell is cast.
 - **Spellbook Swap:** now and then (10% of attacks by default) your thrall casts Spellbook Swap right after an
   attack lands. It fits between two attacks, so it never takes an attack's place.
 - Effects only appear on your thrall, never on what it attacks. Hitsplats, the special attack bar and sounds are

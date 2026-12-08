@@ -199,7 +199,7 @@ public class ThrallFashionscapePanel extends PluginPanel
 		spellTitle.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		add(left(spellTitle));
 		spell.setFocusable(false);
-		spell.setToolTipText("A casting look your thrall shows now and then. No spell is cast.");
+		spell.setToolTipText("A casting look your thrall shows now and then (None by default). No spell is cast.");
 		spell.addActionListener(e ->
 		{
 			if (!updating && spell.getSelectedItem() != null)

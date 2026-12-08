@@ -38,6 +38,7 @@ public interface ThrallFashionscapeConfig extends Config
 	String GROUP = "thrall-fashionscape";
 	String OUTFITS_KEY = "outfits";
 	String PANEL_SHOWN_KEY = "panelShown";
+	String SPELLS_CLEARED_KEY = "spellsCleared";
 
 	@ConfigSection(
 		name = "Outfits: in the side panel",
@@ -110,8 +111,8 @@ public interface ThrallFashionscapeConfig extends Config
 	@ConfigItem(
 		keyName = "spellChance",
 		name = "Signature spell chance",
-		description = "How often your thrall shows its signature spell's casting look with an attack."
-			+ " Cosmetic only: no spell is cast. 0 turns it off.",
+		description = "How often your thrall shows its signature spell's casting look with an attack, once you pick"
+			+ " a spell for it in the side panel. Cosmetic only: no spell is cast. 0 turns it off.",
 		section = EFFECTS_SECTION,
 		position = 1
 	)
@@ -153,6 +154,17 @@ public interface ThrallFashionscapeConfig extends Config
 		hidden = true
 	)
 	default boolean panelShown()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = SPELLS_CLEARED_KEY,
+		name = "",
+		description = "",
+		hidden = true
+	)
+	default boolean spellsCleared()
 	{
 		return false;
 	}

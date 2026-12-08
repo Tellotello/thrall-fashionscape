@@ -68,15 +68,15 @@ public enum Preset
 		{
 			case ZOMBIFIED:
 				return new Outfit(ItemID.TORVA_HELM, ItemID.INFERNAL_CAPE, ItemID.AMULET_OF_RANCOUR,
-					ItemID.SCYTHE_OF_VITUR, Outfit.NONE, ItemID.DRAGON_CLAWS, SignatureSpell.VENGEANCE);
+					ItemID.SCYTHE_OF_VITUR, Outfit.NONE, ItemID.DRAGON_CLAWS, SignatureSpell.NONE);
 			case SKELETAL:
 				return new Outfit(ItemID.MASORI_MASK_FORTIFIED, ItemID.DIZANAS_QUIVER_CHARGED,
 					ItemID.ZENYTE_NECKLACE_ENCHANTED, ItemID.TWISTED_BOW, Outfit.NONE, ItemID.TOXIC_BLOWPIPE_LOADED,
-					SignatureSpell.DEATH_CHARGE);
+					SignatureSpell.NONE);
 			case GHOSTLY:
 			default:
 				return new Outfit(ItemID.ANCESTRAL_HAT, ItemID.MA2_ZAMORAK_CAPE, ItemID.OCCULT_NECKLACE,
-					ItemID.TUMEKENS_SHADOW, Outfit.NONE, ItemID.NIGHTMARE_STAFF_VOLATILE, SignatureSpell.DEATH_CHARGE);
+					ItemID.TUMEKENS_SHADOW, Outfit.NONE, ItemID.NIGHTMARE_STAFF_VOLATILE, SignatureSpell.NONE);
 		}
 	}
 
@@ -86,15 +86,15 @@ public enum Preset
 		{
 			case ZOMBIFIED:
 				return new Outfit(ItemID.FRIS_KINGLY_HELM, ItemID.TZHAAR_CAPE_FIRE, ItemID.ENCHANTED_ONYX_AMULET,
-					ItemID.ABYSSAL_WHIP, ItemID.DRAGON_PARRYINGDAGGER, ItemID.DRAGON_DAGGER, SignatureSpell.VENGEANCE);
+					ItemID.ABYSSAL_WHIP, ItemID.DRAGON_PARRYINGDAGGER, ItemID.DRAGON_DAGGER, SignatureSpell.NONE);
 			case SKELETAL:
 				return new Outfit(ItemID.ARMADYL_HELMET, ItemID.AVAS_ASSEMBLER, ItemID.ZENYTE_NECKLACE_ENCHANTED,
-					ItemID.TOXIC_BLOWPIPE_LOADED, Outfit.NONE, ItemID.ACB, SignatureSpell.DEATH_CHARGE);
+					ItemID.TOXIC_BLOWPIPE_LOADED, Outfit.NONE, ItemID.ACB, SignatureSpell.NONE);
 			case GHOSTLY:
 			default:
 				return new Outfit(ItemID.BARROWS_AHRIM_HEAD, ItemID.MA2_SARADOMIN_CAPE, ItemID.OCCULT_NECKLACE,
 					ItemID.TOXIC_TOTS_CHARGED, ItemID.BOOK_OF_THE_DEAD, ItemID.NIGHTMARE_STAFF_VOLATILE,
-					SignatureSpell.WARD_OF_ARCEUUS);
+					SignatureSpell.NONE);
 		}
 	}
 
