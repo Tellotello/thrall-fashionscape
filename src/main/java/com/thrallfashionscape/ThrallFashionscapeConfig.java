@@ -37,10 +37,12 @@ public interface ThrallFashionscapeConfig extends Config
 {
 	String GROUP = "thrall-fashionscape";
 	String OUTFITS_KEY = "outfits";
+	String PANEL_SHOWN_KEY = "panelShown";
 
 	@ConfigSection(
-		name = "Thralls",
-		description = "Which of your thralls are dressed. Pick outfits in the Thrall Fashionscape side panel.",
+		name = "Outfits: in the side panel",
+		description = "Pick each thrall's outfit, spec weapon and spell in the Thrall Fashionscape side panel: the coat"
+			+ " hanger button in RuneLite's sidebar. Here: which of your thralls are dressed.",
 		position = 0
 	)
 	String THRALLS_SECTION = "thralls";
@@ -142,5 +144,16 @@ public interface ThrallFashionscapeConfig extends Config
 	default String outfits()
 	{
 		return "";
+	}
+
+	@ConfigItem(
+		keyName = PANEL_SHOWN_KEY,
+		name = "",
+		description = "",
+		hidden = true
+	)
+	default boolean panelShown()
+	{
+		return false;
 	}
 }

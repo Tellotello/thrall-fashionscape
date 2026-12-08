@@ -38,7 +38,8 @@ These pictures are rendered from the game's own models.
 
 ## How to use
 
-1. Open the **Thrall Fashionscape** side panel (the coat hanger icon).
+1. Open the **Thrall Fashionscape** side panel (the coat hanger icon). It opens by itself the first time you log in
+   with the plugin on.
 2. Pick **Melee**, **Ranged** or **Magic** for your zombified, skeletal or ghostly thrall.
 3. Choose a preset, or click a slot and search for an item to wear there.
 4. Summon your thrall.

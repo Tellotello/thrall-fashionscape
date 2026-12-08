@@ -91,9 +91,10 @@ import net.runelite.client.util.Text;
 @Slf4j
 @PluginDescriptor(
 	name = "Thrall Fashionscape",
-	description = "Cosmetic only: dress your own thrall in any gear, with cosmetic special attacks. Only you see it,"
-		+ " and its damage is unchanged.",
-	tags = {"thrall", "arceuus", "cosmetic", "fashionscape", "transmog", "outfit", "gear", "skeleton", "zombie", "ghost"}
+	description = "Cosmetic only: dress your own thrall in any gear, with cosmetic special attacks. Pick outfits in its"
+		+ " side panel (the coat hanger button). Only you see it, and its damage is unchanged.",
+	tags = {"thrall", "arceuus", "cosmetic", "fashionscape", "glamour", "glamourscape", "glamorscape", "transmog", "outfit",
+		"gear", "skeleton", "zombie", "ghost"}
 )
 public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionscapePanel.Actions
 {
@@ -222,6 +223,7 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
 				tracker.start();
+				showPanelOnce();
 			}
 		});
 	}
@@ -267,10 +269,32 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 				break;
 			case LOGGED_IN:
 				tracker.start();
+				showPanelOnce();
 				break;
 			default:
 				break;
 		}
+	}
+
+	/**
+	 * Opens the side panel the first time the player is logged in with the plugin on, so they find where outfits are
+	 * picked: its button can be far down a busy sidebar. Only ever once.
+	 */
+	private void showPanelOnce()
+	{
+		if (config.panelShown())
+		{
+			return;
+		}
+		configManager.setConfiguration(ThrallFashionscapeConfig.GROUP, ThrallFashionscapeConfig.PANEL_SHOWN_KEY, true);
+		NavigationButton button = navButton;
+		SwingUtilities.invokeLater(() ->
+		{
+			if (running && navButton == button)
+			{
+				clientToolbar.openPanel(button);
+			}
+		});
 	}
 
 	@Subscribe
