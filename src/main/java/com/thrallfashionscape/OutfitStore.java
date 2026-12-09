@@ -69,7 +69,8 @@ public final class OutfitStore
 	}
 
 	/**
-	 * Replaces everything with the saved JSON; types missing from it get the default preset.
+	 * Replaces everything with the saved JSON; types missing from it get the default preset. An outfit saved as a
+	 * preset gets that preset's gear as it is now, so changes to a preset reach everyone using it.
 	 */
 	public synchronized void load(Gson gson, String json)
 	{
@@ -86,7 +87,9 @@ public final class OutfitStore
 						Entry entry = saved.types.get(type.name());
 						if (entry != null && entry.outfit != null)
 						{
-							entries.put(type, new Entry(entry.preset == null ? Preset.CUSTOM : entry.preset, entry.outfit));
+							Preset preset = entry.preset == null ? Preset.CUSTOM : entry.preset;
+							Outfit current = preset.outfitFor(type);
+							entries.put(type, new Entry(preset, current != null ? current : entry.outfit));
 						}
 					}
 				}

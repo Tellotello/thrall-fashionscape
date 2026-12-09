@@ -112,6 +112,27 @@ public class OutfitStoreTest
 	}
 
 	@Test
+	public void aSavedPresetGetsThePresetsGearAsItIsNow()
+	{
+		// Saved when Max came with a blowpipe; Max now comes with a zaryte crossbow
+		Outfit oldMax = Preset.MAX.outfitFor(ThrallType.SKELETAL);
+		oldMax.setSpecWeapon(ItemID.TOXIC_BLOWPIPE_LOADED);
+		Outfit custom = Preset.MAX.outfitFor(ThrallType.GHOSTLY);
+		custom.setSpecWeapon(ItemID.TOXIC_BLOWPIPE_LOADED);
+		OutfitStore.Saved saved = new OutfitStore.Saved();
+		saved.types = new java.util.HashMap<>();
+		saved.types.put("SKELETAL", new OutfitStore.Entry(Preset.MAX, oldMax));
+		saved.types.put("GHOSTLY", new OutfitStore.Entry(Preset.CUSTOM, custom));
+
+		OutfitStore store = new OutfitStore();
+		store.load(gson, gson.toJson(saved));
+		assertEquals(Preset.MAX, store.getPreset(ThrallType.SKELETAL));
+		assertEquals(ItemID.ZARYTE_XBOW, store.getOutfit(ThrallType.SKELETAL).getSpecWeapon());
+		assertEquals(Preset.CUSTOM, store.getPreset(ThrallType.GHOSTLY));
+		assertEquals(ItemID.TOXIC_BLOWPIPE_LOADED, store.getOutfit(ThrallType.GHOSTLY).getSpecWeapon());
+	}
+
+	@Test
 	public void badSettingsFallBackToDefaults()
 	{
 		OutfitStore store = new OutfitStore();

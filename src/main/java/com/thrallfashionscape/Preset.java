@@ -71,7 +71,7 @@ public enum Preset
 					ItemID.SCYTHE_OF_VITUR, Outfit.NONE, ItemID.DRAGON_CLAWS, SignatureSpell.NONE);
 			case SKELETAL:
 				return new Outfit(ItemID.MASORI_MASK_FORTIFIED, ItemID.DIZANAS_QUIVER_CHARGED,
-					ItemID.ZENYTE_NECKLACE_ENCHANTED, ItemID.TWISTED_BOW, Outfit.NONE, ItemID.TOXIC_BLOWPIPE_LOADED,
+					ItemID.ZENYTE_NECKLACE_ENCHANTED, ItemID.TWISTED_BOW, Outfit.NONE, ItemID.ZARYTE_XBOW,
 					SignatureSpell.NONE);
 			case GHOSTLY:
 			default:

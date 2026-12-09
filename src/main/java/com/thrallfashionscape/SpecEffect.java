@@ -32,15 +32,20 @@ import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.SpotanimID;
 
 /**
- * The attacker's own graphic for a weapon's special attack, played on the thrall during a cosmetic spec. Only
- * graphics that appear on the attacker are listed; nothing ever lands on the target.
+ * How a weapon's special attack looks, shown by the thrall during a cosmetic spec: the attacker's own graphic, played
+ * on the thrall, and the special projectile, flown in place of the thrall's own. Nothing ever lands on the target.
  */
 @Value
 public class SpecEffect
 {
+	public static final int NONE = -1;
+
+	/** The graphic played on the thrall, or {@link #NONE}. */
 	int spotAnimId;
 	/** Height above the ground, as the game passes for this graphic. */
 	int height;
+	/** The projectile flown in place of the thrall's own, or {@link #NONE} to keep the thrall's. */
+	int projectile;
 
 	private static final int CHEST = 92;
 
@@ -48,13 +53,15 @@ public class SpecEffect
 
 	static
 	{
-		SpecEffect claws = new SpecEffect(SpotanimID.DRAGON_CLAWS_SPOT, 0);
-		SpecEffect dagger = new SpecEffect(SpotanimID.SP_ATTACK_PUNCTURE_SPOTANIM, CHEST);
-		SpecEffect armadyl = new SpecEffect(SpotanimID.DH_SWORD_UPDATE_ARMADYL_SPECIAL_SPOTANIM, 0);
-		SpecEffect bandos = new SpecEffect(SpotanimID.DH_SWORD_UPDATE_BANDOS_SPECIAL_SPOTANIM, 0);
-		SpecEffect saradomin = new SpecEffect(SpotanimID.DH_SWORD_UPDATE_SARADOMIN_SPECIAL_SPOTANIM, 0);
-		SpecEffect zamorak = new SpecEffect(SpotanimID.DH_SWORD_UPDATE_ZAMORAK_SPECIAL_SPOTANIM, 0);
-		SpecEffect volatileStaff = new SpecEffect(SpotanimID.NIGHTMARE_STAFF_VOLATILE_CAST_SPOTANIM, CHEST);
+		SpecEffect claws = graphic(SpotanimID.DRAGON_CLAWS_SPOT, 0);
+		SpecEffect dagger = graphic(SpotanimID.SP_ATTACK_PUNCTURE_SPOTANIM, CHEST);
+		SpecEffect armadyl = graphic(SpotanimID.DH_SWORD_UPDATE_ARMADYL_SPECIAL_SPOTANIM, 0);
+		SpecEffect bandos = graphic(SpotanimID.DH_SWORD_UPDATE_BANDOS_SPECIAL_SPOTANIM, 0);
+		SpecEffect saradomin = graphic(SpotanimID.DH_SWORD_UPDATE_SARADOMIN_SPECIAL_SPOTANIM, 0);
+		SpecEffect zamorak = graphic(SpotanimID.DH_SWORD_UPDATE_ZAMORAK_SPECIAL_SPOTANIM, 0);
+		SpecEffect volatileStaff = graphic(SpotanimID.NIGHTMARE_STAFF_VOLATILE_CAST_SPOTANIM, CHEST);
+		// Evoke: the purple winged bolt
+		SpecEffect zaryteCrossbow = new SpecEffect(NONE, 0, SpotanimID.ZCB_SPECIALATTACK);
 		BY_WEAPON = ImmutableMap.<Integer, SpecEffect>builder()
 			.put(ItemID.DRAGON_CLAWS, claws)
 			.put(ItemID.BR_DRAGON_CLAWS, claws)
@@ -71,11 +78,18 @@ public class SpecEffect
 			.put(ItemID.ZGS, zamorak)
 			.put(ItemID.ZGSG, zamorak)
 			.put(ItemID.NIGHTMARE_STAFF_VOLATILE, volatileStaff)
+			.put(ItemID.ZARYTE_XBOW, zaryteCrossbow)
 			.build();
 	}
 
+	private static SpecEffect graphic(int spotAnimId, int height)
+	{
+		return new SpecEffect(spotAnimId, height, NONE);
+	}
+
 	/**
-	 * @return the graphic for a spec weapon, or null if it has none (the spec then only swaps the weapon in)
+	 * @return the look of a spec weapon's special attack, or null if it has none (the spec then only swaps the
+	 * weapon in)
 	 */
 	public static SpecEffect forWeapon(int itemId)
 	{

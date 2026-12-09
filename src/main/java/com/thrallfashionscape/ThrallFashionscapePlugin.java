@@ -52,6 +52,7 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Actor;
 import net.runelite.api.ActorSpotAnim;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -60,7 +61,9 @@ import net.runelite.api.Model;
 import net.runelite.api.ModelData;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
+import net.runelite.api.Projectile;
 import net.runelite.api.Renderable;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.ChatMessage;
@@ -69,6 +72,7 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
+import net.runelite.api.events.ProjectileMoved;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.SpotanimID;
@@ -169,6 +173,12 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 	// A Spellbook Swap waiting for the attack before it to land: the client cycle to start at, or -1, and to end by
 	private int swapAt = -1;
 	private int swapEnd;
+	// A cosmetic spec's projectile, waiting to fly in place of the thrall's own: its id, or none, and the client
+	// cycle to stop waiting at
+	private int specProjectile = SpecEffect.NONE;
+	private int specProjectileBy;
+	/** The thrall's own projectile, hidden while a spec's projectile flies in its place. Client thread only. */
+	private Projectile hiddenProjectile;
 
 	/** One thrall type's models: dressed, dressed with the spec weapon, and plain (for measuring). */
 	private static final class Built
@@ -183,9 +193,17 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		@Override
 		public boolean addEntity(Renderable renderable, boolean ui)
 		{
+			if (ui)
+			{
+				return true;
+			}
+			if (renderable == hiddenProjectile)
+			{
+				return false;
+			}
 			// Hide only the 3D thrall, and only while our dressed copy is drawn in its place
 			ThrallDrawer d = drawer;
-			return ui || d == null || renderable != d.getNpc() || !d.isShowing();
+			return d == null || renderable != d.getNpc() || !d.isShowing();
 		}
 	};
 
@@ -249,6 +267,8 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 				built.clear();
 				replayedGraphics.clear();
 				replayedFor = null;
+				specProjectile = SpecEffect.NONE;
+				hiddenProjectile = null;
 			}
 		});
 	}
@@ -324,6 +344,10 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		}
 		tracker.onGameTick();
 		replayGameGraphics();
+		if (hiddenProjectile != null && client.getGameCycle() > hiddenProjectile.getEndCycle())
+		{
+			hiddenProjectile = null;
+		}
 	}
 
 	@Subscribe
@@ -391,6 +415,7 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 	{
 		int now = client.getGameCycle();
 		swapAt = -1;
+		specProjectile = SpecEffect.NONE;
 		if (forceSwap || roll(config.swapChance()))
 		{
 			swapAt = now + type.getStrikeCycles();
@@ -405,9 +430,14 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		{
 			drawer.startSpec();
 			SpecEffect effect = SpecEffect.forWeapon(outfit.getSpecWeapon());
-			if (effect != null)
+			if (effect != null && effect.getSpotAnimId() != SpecEffect.NONE)
 			{
 				effects.play(effect.getSpotAnimId(), effect.getHeight(), npc, true);
+			}
+			if (effect != null && effect.getProjectile() != SpecEffect.NONE && type.getProjectile() != -1)
+			{
+				specProjectile = effect.getProjectile();
+				specProjectileBy = now + ATTACK_CYCLES;
 			}
 			return;
 		}
@@ -419,6 +449,45 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 		{
 			effects.play(spell.getSpotAnimId(), 0, npc, false);
 		}
+	}
+
+	/**
+	 * During a cosmetic spec, flies the spec weapon's projectile in place of the thrall's own: same path and timing,
+	 * and the thrall's own is hidden, not removed.
+	 */
+	@Subscribe
+	public void onProjectileMoved(ProjectileMoved event)
+	{
+		if (specProjectile == SpecEffect.NONE)
+		{
+			return;
+		}
+		NPC npc = tracker.getOwned();
+		ThrallType type = npc == null ? null : ThrallType.forNpcId(npc.getId());
+		if (!running || type == null || client.getGameCycle() > specProjectileBy)
+		{
+			specProjectile = SpecEffect.NONE;
+			return;
+		}
+		Projectile own = event.getProjectile();
+		if (own.getId() != type.getProjectile() || own.getTargetPoint() == null || !firedBy(own, npc))
+		{
+			return;
+		}
+		Projectile replacement = client.createProjectile(specProjectile,
+			own.getSourcePoint(), own.getStartHeight(), own.getSourceActor(),
+			own.getTargetPoint(), own.getEndHeight(), own.getTargetActor(),
+			own.getStartCycle(), own.getEndCycle(), own.getSlope(), own.getStartPos());
+		client.getProjectiles().addLast(replacement);
+		hiddenProjectile = own;
+		specProjectile = SpecEffect.NONE;
+	}
+
+	private static boolean firedBy(Projectile projectile, NPC npc)
+	{
+		Actor source = projectile.getSourceActor();
+		WorldPoint from = projectile.getSourcePoint();
+		return from != null && (source == null ? from.equals(npc.getWorldLocation()) : source == npc);
 	}
 
 	private boolean roll(int percent)
