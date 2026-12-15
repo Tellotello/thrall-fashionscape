@@ -25,11 +25,15 @@
 
 package com.thrallfashionscape;
 
+import com.thrallfashionscape.clothes.Garment;
 import com.thrallfashionscape.fit.Slot;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.EqualsAndHashCode;
 
 /**
- * What one thrall type wears: an item per slot (-1 for none), a weapon for cosmetic specs and a signature spell.
+ * What one thrall type wears: an item per slot (-1 for none), a weapon for cosmetic specs, a signature spell, and
+ * real-life clothes if any.
  * Stored as JSON in the plugin's settings.
  */
 @EqualsAndHashCode
@@ -44,6 +48,11 @@ public final class Outfit
 	private int shield = NONE;
 	private int specWeapon = NONE;
 	private SignatureSpell spell = SignatureSpell.NONE;
+	// Clothes, null for none
+	private Garment headwear;
+	private Garment top;
+	private Garment bottoms;
+	private Garment shoes;
 
 	public Outfit()
 	{
@@ -62,7 +71,12 @@ public final class Outfit
 
 	public Outfit copy()
 	{
-		return new Outfit(head, cape, neck, weapon, shield, specWeapon, getSpell());
+		Outfit copy = new Outfit(head, cape, neck, weapon, shield, specWeapon, getSpell());
+		for (Garment garment : getClothes())
+		{
+			copy.wear(garment.getKind(), garment);
+		}
+		return copy;
 	}
 
 	public int get(Slot slot)
@@ -127,6 +141,59 @@ public final class Outfit
 		this.spell = spell == null ? SignatureSpell.NONE : spell;
 	}
 
+	public Garment getGarment(Garment.Kind kind)
+	{
+		switch (kind)
+		{
+			case HEAD:
+				return headwear;
+			case TOP:
+				return top;
+			case LEGS:
+				return bottoms;
+			case FEET:
+				return shoes;
+			default:
+				return null;
+		}
+	}
+
+	/**
+	 * @param garment a piece of this kind, or null to take it off
+	 */
+	public void wear(Garment.Kind kind, Garment garment)
+	{
+		switch (kind)
+		{
+			case HEAD:
+				headwear = garment;
+				break;
+			case TOP:
+				top = garment;
+				break;
+			case LEGS:
+				bottoms = garment;
+				break;
+			case FEET:
+				shoes = garment;
+				break;
+		}
+	}
+
+	/** The clothes worn, if any. */
+	public List<Garment> getClothes()
+	{
+		List<Garment> clothes = new ArrayList<>();
+		for (Garment.Kind kind : Garment.Kind.values())
+		{
+			if (getGarment(kind) != null)
+			{
+				clothes.add(getGarment(kind));
+			}
+		}
+		return clothes;
+	}
+
 	/** True if nothing is worn, so the thrall is drawn as normal. */
 	public boolean isBare()
 	{
@@ -137,6 +204,6 @@ public final class Outfit
 				return false;
 			}
 		}
-		return true;
+		return getClothes().isEmpty();
 	}
 }

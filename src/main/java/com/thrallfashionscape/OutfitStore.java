@@ -27,6 +27,7 @@ package com.thrallfashionscape;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.thrallfashionscape.clothes.Garment;
 import com.thrallfashionscape.fit.Slot;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -150,6 +151,16 @@ public final class OutfitStore
 	{
 		Outfit outfit = entries.get(type).outfit.copy();
 		outfit.setSpell(spell);
+		update(type, outfit);
+	}
+
+	/**
+	 * @param garment a piece of this kind, or null to take it off
+	 */
+	public synchronized void wear(ThrallType type, Garment.Kind kind, Garment garment)
+	{
+		Outfit outfit = entries.get(type).outfit.copy();
+		outfit.wear(kind, garment);
 		update(type, outfit);
 	}
 

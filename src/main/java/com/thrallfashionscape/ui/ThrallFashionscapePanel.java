@@ -29,12 +29,14 @@ import com.thrallfashionscape.Outfit;
 import com.thrallfashionscape.Preset;
 import com.thrallfashionscape.SignatureSpell;
 import com.thrallfashionscape.ThrallType;
+import com.thrallfashionscape.clothes.Garment;
 import com.thrallfashionscape.fit.Slot;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.HashMap;
@@ -94,6 +96,9 @@ public class ThrallFashionscapePanel extends PluginPanel
 
 		void setSpell(ThrallType type, SignatureSpell spell);
 
+		/** Puts on a piece of real-life clothing, or takes off what is worn there when null. */
+		void wear(ThrallType type, Garment.Kind kind, Garment garment);
+
 		/** Looks up item names on the client thread and hands them back on the Swing thread. */
 		void lookupNames(int[] itemIds, Consumer<Map<Integer, String>> callback);
 
@@ -113,6 +118,8 @@ public class ThrallFashionscapePanel extends PluginPanel
 	private final JCheckBox dressed = new JCheckBox();
 	private final JLabel presetLabel = new JLabel();
 	private final SlotRow[] rows = new SlotRow[SPEC_ROW + 1];
+	/** The real-life clothes worn; empty, and so invisible, for an outfit without any. */
+	private final JPanel clothes = new JPanel();
 	private final JComboBox<SignatureSpell> spell = new JComboBox<>(SignatureSpell.values());
 	private final JLabel searchLabel = new JLabel();
 	private final IconTextField search = new IconTextField();
@@ -192,6 +199,8 @@ public class ThrallFashionscapePanel extends PluginPanel
 		rows[SPEC_ROW] = new SlotRow(SPEC_ROW, "Spec weapon");
 		rows[SPEC_ROW].setToolTipText("Shown in your thrall's hand during a cosmetic spec");
 		add(left(rows[SPEC_ROW]));
+		clothes.setLayout(new BoxLayout(clothes, BoxLayout.Y_AXIS));
+		add(fitted(clothes));
 		add(Box.createVerticalStrut(6));
 
 		JLabel spellTitle = new JLabel("Signature spell");
@@ -277,6 +286,14 @@ public class ThrallFashionscapePanel extends PluginPanel
 					rows[i].name(ids[i], names.get(ids[i]));
 				}
 			});
+			clothes.removeAll();
+			for (Garment garment : outfit.getClothes())
+			{
+				clothes.add(Box.createVerticalStrut(2));
+				clothes.add(wornRow(garment));
+			}
+			clothes.revalidate();
+			clothes.repaint();
 			searchLabel.setText("Search items for: " + rows[selectedRow].title);
 		}
 		finally
@@ -297,6 +314,12 @@ public class ThrallFashionscapePanel extends PluginPanel
 	{
 		results.removeAll();
 		String query = search.getText();
+		List<Garment> garments = query == null ? List.of() : Garment.search(query, type.getBody());
+		for (Garment garment : garments)
+		{
+			results.add(resultRow(null, garment.getDisplayName(), "Wear " + garment.getDisplayName(),
+				() -> actions.wear(type, garment.getKind(), garment)));
+		}
 		if (query == null || query.trim().length() < 2)
 		{
 			results.add(hint("Type at least 2 letters."));
@@ -310,46 +333,89 @@ public class ThrallFashionscapePanel extends PluginPanel
 		{
 			Slot slot = selectedRow == SPEC_ROW ? Slot.WEAPON : Slot.values()[selectedRow];
 			List<ItemIndex.Entry> found = index.search(query, slot, RESULT_LIMIT);
-			if (found.isEmpty())
+			if (found.isEmpty() && garments.isEmpty())
 			{
 				results.add(hint("No " + slot.getDisplayName().toLowerCase() + " items match."));
 			}
 			for (ItemIndex.Entry entry : found)
 			{
-				results.add(resultRow(entry));
+				JLabel icon = new JLabel();
+				icon.setPreferredSize(new Dimension(36, 32));
+				itemManager.getImage(entry.getId()).addTo(icon);
+				results.add(resultRow(icon, entry.getName() + (entry.isTwoHanded() ? " (2h)" : ""),
+					"Wear " + entry.getName() + " (item " + entry.getId() + ")", () -> choose(entry.getId())));
 			}
 		}
 		results.revalidate();
 		results.repaint();
 	}
 
-	private JComponent resultRow(ItemIndex.Entry entry)
+	/** Puts an item in the selected row. */
+	private void choose(int itemId)
+	{
+		if (selectedRow == SPEC_ROW)
+		{
+			actions.setSpecWeapon(type, itemId);
+		}
+		else
+		{
+			actions.setItem(type, Slot.values()[selectedRow], itemId);
+		}
+	}
+
+	/** One worn piece of clothing and a button to take it off. */
+	private JComponent wornRow(Garment garment)
 	{
 		JPanel row = new JPanel(new BorderLayout(6, 0));
 		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		row.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
-		row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-		JLabel icon = new JLabel();
-		icon.setPreferredSize(new Dimension(36, 32));
-		itemManager.getImage(entry.getId()).addTo(icon);
-		JLabel name = new JLabel(entry.getName() + (entry.isTwoHanded() ? " (2h)" : ""));
+		row.setBorder(ROW_BORDER);
+		JPanel text = new JPanel(new GridLayout(2, 1));
+		text.setOpaque(false);
+		JLabel kind = new JLabel(garment.getKind().getDisplayName());
+		kind.setFont(FontManager.getRunescapeSmallFont());
+		kind.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		JLabel name = new JLabel(garment.getDisplayName());
 		name.setForeground(Color.WHITE);
-		row.add(icon, BorderLayout.WEST);
+		text.add(kind);
+		text.add(name);
+		row.add(text, BorderLayout.CENTER);
+		row.add(clearButton(() -> actions.wear(type, garment.getKind(), null)), BorderLayout.EAST);
+		return left(row);
+	}
+
+	private static JButton clearButton(Runnable clear)
+	{
+		JButton button = new JButton("x");
+		button.setFocusable(false);
+		button.setToolTipText("Remove");
+		button.setMargin(new Insets(0, 4, 0, 4));
+		button.addActionListener(e -> clear.run());
+		return button;
+	}
+
+	/**
+	 * @param icon its picture, or null for none
+	 */
+	private static JComponent resultRow(JLabel icon, String text, String tooltip, Runnable click)
+	{
+		JPanel row = new JPanel(new BorderLayout(6, 0));
+		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		row.setBorder(icon == null ? ROW_BORDER : BorderFactory.createEmptyBorder(2, 4, 2, 4));
+		row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		JLabel name = new JLabel(text);
+		name.setForeground(Color.WHITE);
+		if (icon != null)
+		{
+			row.add(icon, BorderLayout.WEST);
+		}
 		row.add(name, BorderLayout.CENTER);
-		row.setToolTipText("Wear " + entry.getName() + " (item " + entry.getId() + ")");
+		row.setToolTipText(tooltip);
 		row.addMouseListener(new MouseAdapter()
 		{
 			@Override
 			public void mouseClicked(MouseEvent e)
 			{
-				if (selectedRow == SPEC_ROW)
-				{
-					actions.setSpecWeapon(type, entry.getId());
-				}
-				else
-				{
-					actions.setItem(type, Slot.values()[selectedRow], entry.getId());
-				}
+				click.run();
 			}
 
 			@Override
@@ -414,7 +480,7 @@ public class ThrallFashionscapePanel extends PluginPanel
 		private final String title;
 		private final JLabel icon = new JLabel();
 		private final JLabel name = new JLabel();
-		private final JButton clear = new JButton("x");
+		private final JButton clear;
 		private int itemId = Outfit.NONE;
 
 		SlotRow(int row, String title)
@@ -437,10 +503,7 @@ public class ThrallFashionscapePanel extends PluginPanel
 			text.add(slotLabel);
 			text.add(name);
 
-			clear.setFocusable(false);
-			clear.setToolTipText("Remove");
-			clear.setMargin(new java.awt.Insets(0, 4, 0, 4));
-			clear.addActionListener(e ->
+			clear = clearButton(() ->
 			{
 				if (row == SPEC_ROW)
 				{

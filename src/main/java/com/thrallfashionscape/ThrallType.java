@@ -25,6 +25,7 @@
 
 package com.thrallfashionscape;
 
+import com.thrallfashionscape.clothes.Body;
 import com.thrallfashionscape.fit.Rig;
 import com.thrallfashionscape.fit.Rigs;
 import lombok.Getter;
@@ -40,14 +41,15 @@ import net.runelite.api.gameval.SpotanimID;
 public enum ThrallType
 {
 	// Its scythe-like swing lands by frame 12 of 20
-	ZOMBIFIED("Zombified", "Melee", "zombified", Rigs.ZOMBIE, AnimationID.ZOMBIE_UPDATE_ATTACK_NORMAL_THRALL, -1, 60, 15,
+	ZOMBIFIED("Zombified", "Melee", "zombified", Rigs.ZOMBIE, Body.ZOMBIE, AnimationID.ZOMBIE_UPDATE_ATTACK_NORMAL_THRALL,
+		-1, 60, 15,
 		NpcID.ARCEUUS_THRALL_ZOMBIE_LESSER, NpcID.ARCEUUS_THRALL_ZOMBIE_SUPERIOR, NpcID.ARCEUUS_THRALL_ZOMBIE_GREATER),
 	// It lets the arrow go by frame 13 of 20
-	SKELETAL("Skeletal", "Ranged", "skeletal", Rigs.SKELETON, AnimationID.SKELETON_UPDATE_CHAMPION_ATTACK_THRALL,
-		SpotanimID.THRALL_RANGED_TRAVEL, 65, 22,
+	SKELETAL("Skeletal", "Ranged", "skeletal", Rigs.SKELETON, Body.SKELETON,
+		AnimationID.SKELETON_UPDATE_CHAMPION_ATTACK_THRALL, SpotanimID.THRALL_RANGED_TRAVEL, 65, 22,
 		NpcID.ARCEUUS_THRALL_SKELETON_LESSER, NpcID.ARCEUUS_THRALL_SKELETON_SUPERIOR, NpcID.ARCEUUS_THRALL_SKELETON_GREATER),
 	// Its whole cast is short
-	GHOSTLY("Ghostly", "Magic", "ghostly", Rigs.GHOST, AnimationID.GHOST_UPDATE_TENDRILL_ATTACK_THRALL,
+	GHOSTLY("Ghostly", "Magic", "ghostly", Rigs.GHOST, Body.GHOST, AnimationID.GHOST_UPDATE_TENDRILL_ATTACK_THRALL,
 		SpotanimID.THRALL_MAGIC_TRAVEL, 39, 2,
 		NpcID.ARCEUUS_THRALL_GHOST_LESSER, NpcID.ARCEUUS_THRALL_GHOST_SUPERIOR, NpcID.ARCEUUS_THRALL_GHOST_GREATER);
 
@@ -56,6 +58,8 @@ public enum ThrallType
 	/** The word the game uses in "You resurrect a greater zombified thrall." */
 	private final String messageWord;
 	private final Rig rig;
+	/** Its measurements for real-life clothes. */
+	private final Body body;
 	private final int attackAnimation;
 	/** The projectile its attack fires, or -1 for none. */
 	private final int projectile;
@@ -65,13 +69,14 @@ public enum ThrallType
 	private final int chestLift;
 	private final int[] npcIds;
 
-	ThrallType(String displayName, String style, String messageWord, Rig rig, int attackAnimation, int projectile,
-		int strikeCycles, int chestLift, int... npcIds)
+	ThrallType(String displayName, String style, String messageWord, Rig rig, Body body, int attackAnimation,
+		int projectile, int strikeCycles, int chestLift, int... npcIds)
 	{
 		this.displayName = displayName;
 		this.style = style;
 		this.messageWord = messageWord;
 		this.rig = rig;
+		this.body = body;
 		this.attackAnimation = attackAnimation;
 		this.projectile = projectile;
 		this.strikeCycles = strikeCycles;

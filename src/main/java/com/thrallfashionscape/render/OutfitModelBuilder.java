@@ -27,12 +27,17 @@ package com.thrallfashionscape.render;
 
 import com.thrallfashionscape.cache.GameCache;
 import com.thrallfashionscape.cache.ItemWear;
+import com.thrallfashionscape.clothes.Body;
+import com.thrallfashionscape.clothes.Cloth;
+import com.thrallfashionscape.clothes.Garment;
+import com.thrallfashionscape.fit.Anchor;
 import com.thrallfashionscape.fit.FaceOrder;
 import com.thrallfashionscape.fit.GearPoser;
 import com.thrallfashionscape.fit.MergedBinder;
 import com.thrallfashionscape.fit.Rig;
 import com.thrallfashionscape.fit.Slot;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
@@ -49,6 +54,10 @@ public final class OutfitModelBuilder
 	// How the game lights NPCs and players with no lighting changes of their own
 	private static final int AMBIENT = 64;
 	private static final int CONTRAST = 850;
+	/** A model of one plain triangle, copied for every face of real-life clothes. */
+	private static final int TRIANGLE_MODEL = 823;
+	/** A draw priority that {@link FaceOrder} leaves alone, for clothes until it is done. */
+	private static final byte UNORDERED = 7;
 
 	private final Client client;
 	private final GameCache cache;
@@ -60,10 +69,12 @@ public final class OutfitModelBuilder
 	}
 
 	/**
-	 * @param items item id per {@link Slot} (by ordinal), -1 for none
+	 * @param items   item id per {@link Slot} (by ordinal), -1 for none
+	 * @param body    the thrall's measurements
+	 * @param clothes real-life clothes worn with the items; a top covers the cape and the amulet
 	 * @return the dressed model, or null if it can't be built (then the thrall is drawn as normal)
 	 */
-	public DressedModel build(Rig rig, int[] items)
+	public DressedModel build(Rig rig, int[] items, Body body, List<Garment> clothes)
 	{
 		ModelData thrall = client.loadModelData(rig.getModelId());
 		if (thrall == null)
@@ -86,11 +97,11 @@ public final class OutfitModelBuilder
 		List<MergedBinder.Part> parts = new ArrayList<>();
 		pieces.add(thrall);
 		boolean weapon = false;
-		boolean hat = false;
+		boolean hat = clothes.stream().anyMatch(Garment::coversHair);
 		for (Slot slot : Slot.values())
 		{
 			int itemId = items[slot.ordinal()];
-			if (itemId < 0 || (slot == Slot.SHIELD && twoHanded))
+			if (itemId < 0 || (slot == Slot.SHIELD && twoHanded) || clothes.stream().anyMatch(g -> g.covers(slot)))
 			{
 				continue;
 			}
@@ -119,6 +130,12 @@ public final class OutfitModelBuilder
 			weapon |= added && slot == Slot.WEAPON;
 			hat |= added && slot == Slot.HEAD && wear.coversHair();
 		}
+		Cloth cloth = Garment.sew(clothes, body);
+		if (cloth.getFaceCount() > 0 && !addCloth(cloth, pieces, parts))
+		{
+			log.debug("{}: no triangle to make clothes from", rig.getName());
+			return null;
+		}
 		if (parts.isEmpty())
 		{
 			return null;
@@ -143,7 +160,7 @@ public final class OutfitModelBuilder
 		}
 		else
 		{
-			hideOwnParts(rig, thrall, merged, weapon, hat);
+			hideOwnParts(rig, thrall, merged, weapon, hat, cloth);
 		}
 
 		Model model = merged.light(AMBIENT, CONTRAST, -30, -50, -30);
@@ -153,23 +170,38 @@ public final class OutfitModelBuilder
 			return null;
 		}
 
-		GearPoser poser = MergedBinder.bind(rig, thrall.getVerticesX(), thrall.getVerticesY(), thrall.getVerticesZ(),
-			thrall.getVerticesCount(), parts, model.getVerticesX(), model.getVerticesY(), model.getVerticesZ(),
-			model.getVerticesCount());
+		Anchor[] limbs = cloth.getFaceCount() > 0 ? body.getLimbs() : new Anchor[0];
+		GearPoser poser = MergedBinder.bind(rig, limbs, thrall.getVerticesX(), thrall.getVerticesY(),
+			thrall.getVerticesZ(), thrall.getVerticesCount(), parts, model.getVerticesX(), model.getVerticesY(),
+			model.getVerticesZ(), model.getVerticesCount());
 		if (poser == null)
 		{
 			log.debug("{}: gear can't be tied to the thrall's bones", rig.getName());
 			return null;
 		}
 
+		int firstCloth = model.getFaceCount() - cloth.getFaceCount();
+		byte[] priorities = model.getFaceRenderPriorities();
+		if (priorities != null)
+		{
+			Arrays.fill(priorities, firstCloth, model.getFaceCount(), UNORDERED);
+		}
 		// Keeps the thrall's ground circle under its gear
-		FaceOrder order = !ownFacesFirst ? null : FaceOrder.build(model.getFaceRenderPriorities(), model.getFaceCount(),
+		FaceOrder order = !ownFacesFirst ? null : FaceOrder.build(priorities, model.getFaceCount(),
 			thrall.getFaceCount(), model.getFaceIndices1(), model.getFaceIndices2(), model.getFaceIndices3(),
 			model.getVerticesY(), model.getVerticesCount());
+		if (cloth.getFaceCount() > 0)
+		{
+			lightCloth(cloth, model, firstCloth);
+			if (priorities != null && ownFacesFirst)
+			{
+				layer(cloth, body, thrall, priorities, firstCloth);
+			}
+		}
 
-		log.debug("{} dressed: {} vertices ({} thrall, {} gear), {} faces, circle {}", rig.getName(),
+		log.debug("{} dressed: {} vertices ({} thrall, {} gear), {} faces ({} clothes), circle {}", rig.getName(),
 			model.getVerticesCount(), thrall.getVerticesCount(), poser.getGearVertexCount(), model.getFaceCount(),
-			order != null ? "kept under the gear" : "not found");
+			cloth.getFaceCount(), order != null ? "kept under the gear" : "not found");
 		return new DressedModel(model, poser, order, thrall.getVerticesCount(), model.getVerticesCount(),
 			model.getFaceCount());
 	}
@@ -218,6 +250,80 @@ public final class OutfitModelBuilder
 		return piece;
 	}
 
+	/**
+	 * Adds clothes to the models to merge. The client can't make a model from scratch, so every face is a copy of a
+	 * one-triangle model of the game's, its corners moved into place.
+	 *
+	 * @return false if that model isn't there or has changed
+	 */
+	private boolean addCloth(Cloth cloth, List<ModelData> pieces, List<MergedBinder.Part> parts)
+	{
+		ModelData triangle = client.loadModelData(TRIANGLE_MODEL);
+		if (triangle == null || triangle.getFaceCount() != 1 || triangle.getVerticesCount() != 3)
+		{
+			return false;
+		}
+		int[] vertex = {triangle.getFaceIndices1()[0], triangle.getFaceIndices2()[0], triangle.getFaceIndices3()[0]};
+		int count = 3 * cloth.getFaceCount();
+		float[] x = new float[count], y = new float[count], z = new float[count];
+		byte[] anchorOf = new byte[count];
+		for (int f = 0; f < cloth.getFaceCount(); f++)
+		{
+			ModelData piece = triangle.shallowCopy().cloneVertices().cloneColors();
+			piece.getFaceColors()[0] = cloth.getColour(f);
+			for (int c = 0; c < 3; c++)
+			{
+				int[] corner = cloth.getCorner(f, c);
+				int i = 3 * f + c;
+				piece.getVerticesX()[vertex[c]] = x[i] = corner[0];
+				piece.getVerticesY()[vertex[c]] = y[i] = corner[1];
+				piece.getVerticesZ()[vertex[c]] = z[i] = corner[2];
+				anchorOf[i] = (byte) corner[3];
+			}
+			pieces.add(piece);
+		}
+		parts.add(new MergedBinder.Part(x, y, z, count, anchorOf));
+		return true;
+	}
+
+	/** Gives clothes their own light, each face in one shade. */
+	private static void lightCloth(Cloth cloth, Model model, int firstCloth)
+	{
+		int[] colours1 = model.getFaceColors1(), colours2 = model.getFaceColors2(), colours3 = model.getFaceColors3();
+		for (int f = 0; f < cloth.getFaceCount(); f++)
+		{
+			colours1[firstCloth + f] = colours2[firstCloth + f] = cloth.getLitColour(f);
+			// The game's mark for a face of one shade
+			colours3[firstCloth + f] = -1;
+		}
+	}
+
+	/**
+	 * Sets when clothes and the thrall's own faces are drawn: legs first, then the rest, nearest last. The thrall's own
+	 * two priorities would put half of it behind its clothes.
+	 */
+	private static void layer(Cloth cloth, Body body, ModelData thrall, byte[] priorities, int firstCloth)
+	{
+		for (int f = 0; f < thrall.getFaceCount(); f++)
+		{
+			if (priorities[f] == Cloth.LEGS || priorities[f] == Cloth.BODY)
+			{
+				boolean leg = isLeg(body, thrall, thrall.getFaceIndices1()[f])
+					|| isLeg(body, thrall, thrall.getFaceIndices2()[f]) || isLeg(body, thrall, thrall.getFaceIndices3()[f]);
+				priorities[f] = leg ? Cloth.LEGS : Cloth.BODY;
+			}
+		}
+		for (int f = 0; f < cloth.getFaceCount(); f++)
+		{
+			priorities[firstCloth + f] = cloth.getPriority(f);
+		}
+	}
+
+	private static boolean isLeg(Body body, ModelData thrall, int vertex)
+	{
+		return body.isLeg(thrall.getVerticesX()[vertex], thrall.getVerticesY()[vertex]);
+	}
+
 	/** Whether the merge kept the thrall's faces first and in order, as {@link #hideOwnParts} and the order need. */
 	private static boolean ownFacesFirst(ModelData thrall, ModelData merged)
 	{
@@ -241,17 +347,19 @@ public final class OutfitModelBuilder
 	}
 
 	/**
-	 * Hides the thrall's own weapon and hat under the gear that replaces them, by collapsing their faces. The merge
-	 * keeps faces in order, so the thrall's faces come first.
+	 * Hides the thrall's own weapon and hat under the gear that replaces them, and its body inside clothes, by
+	 * collapsing their faces. The merge keeps faces in order, so the thrall's faces come first.
 	 */
-	private static void hideOwnParts(Rig rig, ModelData thrall, ModelData merged, boolean weapon, boolean hat)
+	private static void hideOwnParts(Rig rig, ModelData thrall, ModelData merged, boolean weapon, boolean hat,
+		Cloth cloth)
 	{
 		int faces = thrall.getFaceCount();
-		boolean[] hidden = rig.hiddenFaces(thrall.getFaceIndices1(), thrall.getFaceIndices2(), thrall.getFaceIndices3(),
-			faces, weapon, hat);
-		if (hidden == null)
+		int[] t1 = thrall.getFaceIndices1(), t2 = thrall.getFaceIndices2(), t3 = thrall.getFaceIndices3();
+		boolean[] hidden = rig.hiddenFaces(t1, t2, t3, faces, weapon, hat);
+		boolean[] covered = new boolean[thrall.getVerticesCount()];
+		for (int v = 0; v < covered.length; v++)
 		{
-			return;
+			covered[v] = cloth.hides(thrall.getVerticesX()[v], thrall.getVerticesY()[v], thrall.getVerticesZ()[v]);
 		}
 
 		int[] i1 = merged.getFaceIndices1();
@@ -259,7 +367,7 @@ public final class OutfitModelBuilder
 		int[] i3 = merged.getFaceIndices3();
 		for (int f = 0; f < faces; f++)
 		{
-			if (hidden[f])
+			if (hidden != null && hidden[f] || covered[t1[f]] && covered[t2[f]] && covered[t3[f]])
 			{
 				i2[f] = i1[f];
 				i3[f] = i1[f];
