@@ -26,9 +26,7 @@
 package com.thrallfashionscape;
 
 import com.google.gson.Gson;
-import com.thrallfashionscape.clothes.Garment;
 import com.thrallfashionscape.fit.Slot;
-import java.util.Arrays;
 import net.runelite.api.gameval.ItemID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -63,41 +61,6 @@ public class OutfitStoreTest
 		store.choosePreset(ThrallType.GHOSTLY, Preset.NONE);
 		assertTrue(store.getOutfit(ThrallType.GHOSTLY).isBare());
 		assertEquals(Preset.NONE, store.getPreset(ThrallType.GHOSTLY));
-	}
-
-	@Test
-	public void clothesAreSavedAndComeOffAgain()
-	{
-		OutfitStore store = new OutfitStore();
-		String without = store.toJson(gson);
-		assertFalse("nothing about clothes until some are worn", without.contains("headwear") || without.contains("top"));
-
-		store.wear(ThrallType.SKELETAL, Garment.Kind.TOP, Garment.JERSEY_BRYANT_24);
-		store.wear(ThrallType.SKELETAL, Garment.Kind.FEET, Garment.HIGH_TOPS);
-		assertEquals(Preset.CUSTOM, store.getPreset(ThrallType.SKELETAL));
-
-		OutfitStore loaded = new OutfitStore();
-		loaded.load(gson, store.toJson(gson));
-		assertEquals(store.getOutfit(ThrallType.SKELETAL), loaded.getOutfit(ThrallType.SKELETAL));
-		assertEquals(Arrays.asList(Garment.JERSEY_BRYANT_24, Garment.HIGH_TOPS),
-			loaded.getOutfit(ThrallType.SKELETAL).getClothes());
-
-		loaded.wear(ThrallType.SKELETAL, Garment.Kind.TOP, null);
-		loaded.wear(ThrallType.SKELETAL, Garment.Kind.FEET, null);
-		assertEquals(Preset.MAX, loaded.getPreset(ThrallType.SKELETAL));
-	}
-
-	@Test
-	public void clothesAloneAreAnOutfitAndUnknownOnesAreLeftOut()
-	{
-		OutfitStore store = new OutfitStore();
-		store.choosePreset(ThrallType.ZOMBIFIED, Preset.NONE);
-		store.wear(ThrallType.ZOMBIFIED, Garment.Kind.HEAD, Garment.CAP_NAVY);
-		assertFalse(store.getOutfit(ThrallType.ZOMBIFIED).isBare());
-
-		OutfitStore loaded = new OutfitStore();
-		loaded.load(gson, store.toJson(gson).replace("CAP_NAVY", "CAP_FROM_THE_FUTURE"));
-		assertTrue(loaded.getOutfit(ThrallType.ZOMBIFIED).isBare());
 	}
 
 	@Test

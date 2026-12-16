@@ -38,7 +38,6 @@ import org.junit.Test;
 public class GearPoserTest
 {
 	private static final float EPS = 1e-3f;
-	private static final Anchor[] NO_LIMBS = {};
 
 	/** A toy thrall: four bones of three vertices each, in the rig's anchor order. */
 	private static Rig toyRig()
@@ -122,7 +121,7 @@ public class GearPoserTest
 		}
 
 		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 4, anchorOf));
-		GearPoser poser = MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, parts, mx, my, mz, n);
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, mx, my, mz, n);
 		assertNotNull(poser);
 		assertEquals(3, poser.getGearVertexCount());
 
@@ -158,7 +157,7 @@ public class GearPoserTest
 				m++;
 			}
 		}
-		assertNull(MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, Collections.emptyList(), mx, my, mz, 11));
+		assertNull(MergedBinder.bind(rig, t[0], t[1], t[2], 12, Collections.emptyList(), mx, my, mz, 11));
 	}
 
 	@Test
@@ -239,7 +238,7 @@ public class GearPoserTest
 
 		float[][] m = clientMerge(t, gx, gy, gz);
 		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 4, anchorOf));
-		GearPoser poser = MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, parts, m[0], m[1], m[2], m[0].length);
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, m[0], m[1], m[2], m[0].length);
 		assertNotNull(poser);
 		assertEquals(4, poser.getGearVertexCount());
 	}
@@ -255,7 +254,7 @@ public class GearPoserTest
 		// The model holds a vertex that is neither the thrall's nor any gear's
 		float[][] m = clientMerge(t, gx, gy, gz, new float[]{500, 500, 500});
 		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 2, anchorOf));
-		assertNull(MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, parts, m[0], m[1], m[2], m[0].length));
+		assertNull(MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, m[0], m[1], m[2], m[0].length));
 	}
 
 	@Test
@@ -268,7 +267,7 @@ public class GearPoserTest
 		rig.place(Slot.WEAPON, gx, gy, gz, 0, 3, anchorOf);
 		float[] x = concat(t[0], gx), y = concat(t[1], gy), z = concat(t[2], gz);
 		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf));
-		GearPoser poser = MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, parts, x, y, z, x.length);
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, x, y, z, x.length);
 		assertNotNull(poser);
 
 		// Swing the hand bone (vertices 6..8) a quarter turn around y about its centre, then move it 5 along x
@@ -312,7 +311,7 @@ public class GearPoserTest
 		rig.place(Slot.WEAPON, gx, gy, gz, 0, 3, anchorOf);
 		float[] x = concat(t[0], gx), y = concat(t[1], gy), z = concat(t[2], gz);
 		List<MergedBinder.Part> parts = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf));
-		GearPoser poser = MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, parts, x, y, z, x.length);
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, parts, x, y, z, x.length);
 		assertNotNull(poser);
 
 		// The hand (6..8) swings a quarter turn about its centre and moves 5 along x; the torso (3..5) moves 3 down
@@ -382,7 +381,7 @@ public class GearPoserTest
 		}
 
 		List<MergedBinder.Part> draped = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf, true));
-		GearPoser poser = MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, draped, x, y, z, x.length);
+		GearPoser poser = MergedBinder.bind(rig, t[0], t[1], t[2], 12, draped, x, y, z, x.length);
 		assertNotNull(poser);
 		float[] dx = px.clone(), dy = py.clone(), dz = pz.clone();
 		assertTrue(poser.pose(dx, dy, dz));
@@ -396,7 +395,7 @@ public class GearPoserTest
 
 		// Gear that isn't the cape stays wholly on its own bone
 		List<MergedBinder.Part> plain = Collections.singletonList(new MergedBinder.Part(gx, gy, gz, 3, anchorOf));
-		GearPoser held = MergedBinder.bind(rig, NO_LIMBS, t[0], t[1], t[2], 12, plain, x, y, z, x.length);
+		GearPoser held = MergedBinder.bind(rig, t[0], t[1], t[2], 12, plain, x, y, z, x.length);
 		assertNotNull(held);
 		assertTrue(held.pose(px, py, pz));
 		for (int i = 0; i < 3; i++)

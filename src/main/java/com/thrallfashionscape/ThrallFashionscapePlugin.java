@@ -28,7 +28,6 @@ package com.thrallfashionscape;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import com.thrallfashionscape.cache.GameCache;
-import com.thrallfashionscape.clothes.Garment;
 import com.thrallfashionscape.fit.Hold;
 import com.thrallfashionscape.fit.Rig;
 import com.thrallfashionscape.fit.Slot;
@@ -591,11 +590,11 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 			{
 				items[slot.ordinal()] = outfit.get(slot);
 			}
-			models.normal = builder.build(rig, items, type.getBody(), outfit.getClothes());
+			models.normal = builder.build(rig, items);
 			if (models.normal != null && outfit.getSpecWeapon() != Outfit.NONE)
 			{
 				items[Slot.WEAPON.ordinal()] = outfit.getSpecWeapon();
-				models.spec = builder.build(rig, items, type.getBody(), outfit.getClothes());
+				models.spec = builder.build(rig, items);
 			}
 			ModelData plain = client.loadModelData(rig.getModelId());
 			models.bare = plain == null ? null : plain.light(64, 850, -30, -50, -30);
@@ -822,13 +821,6 @@ public class ThrallFashionscapePlugin extends Plugin implements ThrallFashionsca
 	public void setSpell(ThrallType type, SignatureSpell spell)
 	{
 		outfits.setSpell(type, spell);
-		saveOutfits();
-	}
-
-	@Override
-	public void wear(ThrallType type, Garment.Kind kind, Garment garment)
-	{
-		outfits.wear(type, kind, garment);
 		saveOutfits();
 	}
 

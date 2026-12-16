@@ -69,15 +69,14 @@ public final class MergedBinder
 	}
 
 	/**
-	 * @param limbs       more of the thrall's bones that parts hang from, after the rig's own; empty for none
 	 * @param thrallX,Y,Z the thrall's resting vertices before the merge (the rig's own indices)
 	 * @param parts       the gear pieces that went into the merge
 	 * @param mergedX,Y,Z the merged model's resting vertices
 	 * @return a poser for the merged model, or null if the thrall's bones can't be found in it or some of its
 	 * vertices can't be tied to a bone
 	 */
-	public static GearPoser bind(Rig rig, Anchor[] limbs, float[] thrallX, float[] thrallY, float[] thrallZ,
-		int thrallCount, List<Part> parts, float[] mergedX, float[] mergedY, float[] mergedZ, int mergedCount)
+	public static GearPoser bind(Rig rig, float[] thrallX, float[] thrallY, float[] thrallZ, int thrallCount,
+		List<Part> parts, float[] mergedX, float[] mergedY, float[] mergedZ, int mergedCount)
 	{
 		Map<Key, Integer> index = new HashMap<>(mergedCount * 2);
 		for (int v = 0; v < mergedCount; v++)
@@ -97,9 +96,7 @@ public final class MergedBinder
 			}
 		}
 
-		Anchor[] own = rig.getAnchors();
-		Anchor[] anchors = Arrays.copyOf(own, own.length + limbs.length);
-		System.arraycopy(limbs, 0, anchors, own.length, limbs.length);
+		Anchor[] anchors = rig.getAnchors();
 		for (int k = 0; k < anchors.length; k++)
 		{
 			anchors[k] = anchors[k].remap(thrallMap);
@@ -108,7 +105,7 @@ public final class MergedBinder
 				return null;
 			}
 		}
-		// The drape's lower bone goes last; without it a cape just follows the torso
+		// The drape's lower bone goes after the rig's own; without it a cape just follows the torso
 		Drape drape = rig.getDrape();
 		Anchor lower = drape == null ? null : drape.anchor.remap(thrallMap);
 		byte lowerIndex = (byte) anchors.length;

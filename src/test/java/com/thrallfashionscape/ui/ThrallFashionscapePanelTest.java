@@ -27,13 +27,10 @@ package com.thrallfashionscape.ui;
 
 import com.thrallfashionscape.Outfit;
 import com.thrallfashionscape.Preset;
-import com.thrallfashionscape.ThrallType;
-import com.thrallfashionscape.clothes.Garment;
 import com.thrallfashionscape.fit.Slot;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Point;
-import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -42,14 +39,12 @@ import javax.swing.SwingUtilities;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.components.IconTextField;
 import net.runelite.client.util.AsyncBufferedImage;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class ThrallFashionscapePanelTest
@@ -88,47 +83,6 @@ public class ThrallFashionscapePanelTest
 			// The labels filled in after the panel was built have room too
 			assertVisible(panel, label(panel, "Search items for: Head"));
 			assertVisible(panel, label(panel, "Preset: None"));
-		});
-	}
-
-	@Test
-	public void clothesTurnUpBySecretWordAndOnlyWhenWornHaveARow() throws Exception
-	{
-		ThrallFashionscapePanel.Actions actions = mock(ThrallFashionscapePanel.Actions.class);
-		Outfit outfit = new Outfit();
-		when(actions.getOutfit(any())).thenReturn(outfit);
-		when(actions.getPreset(any())).thenReturn(Preset.NONE);
-		ItemIndex index = new ItemIndex();
-		index.use(Arrays.asList(new ItemIndex.Entry(10828, "Helm of neitiznot", Slot.HEAD, false)));
-
-		SwingUtilities.invokeAndWait(() ->
-		{
-			ThrallFashionscapePanel panel = new ThrallFashionscapePanel(actions, mock(ItemManager.class), index);
-			layOut(panel);
-			assertTrue("no sign of clothes", labels(panel, "Top").isEmpty());
-			int height = panel.getPreferredSize().height;
-
-			find(panel, IconTextField.class).get(0).setText("kobe");
-			layOut(panel);
-			JLabel jersey = label(panel, "Bryant 24 jersey");
-			assertVisible(panel, jersey);
-			Component row = jersey.getParent();
-			row.getMouseListeners()[row.getMouseListeners().length - 1].mouseClicked(
-				new MouseEvent(row, MouseEvent.MOUSE_CLICKED, 0, 0, 1, 1, 1, false));
-			verify(actions).wear(ThrallType.ZOMBIFIED, Garment.Kind.TOP, Garment.JERSEY_BRYANT_24);
-
-			outfit.wear(Garment.Kind.TOP, Garment.JERSEY_BRYANT_24);
-			find(panel, IconTextField.class).get(0).setText("");
-			panel.refresh();
-			layOut(panel);
-			assertVisible(panel, label(panel, "Top"));
-			assertVisible(panel, label(panel, "Bryant 24 jersey"));
-
-			outfit.wear(Garment.Kind.TOP, null);
-			panel.refresh();
-			layOut(panel);
-			assertTrue(labels(panel, "Top").isEmpty());
-			assertEquals(height, panel.getPreferredSize().height);
 		});
 	}
 
